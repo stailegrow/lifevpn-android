@@ -2,12 +2,7 @@
 # Собирает нативную библиотеку ядра (libXray.aar, обёртка над Xray-core
 # через gomobile) и кладёт её в app/libs/.
 #
-# Это единственный шаг всей Android-сборки, который нельзя сделать
-# удалённо через Claude: он тянет Android NDK и Go-модули напрямую из
-# интернета, а песочнице агента такой доступ закрыт политикой безопасности
-# (proxy.golang.org, dl.google.com и т.п. недоступны оттуда). Запускать —
-# один раз в обычном Терминале на этом маке; дальше .aar просто лежит в
-# libs/, и Android Studio подхватывает его как обычную зависимость.
+# Для сборки нужен доступ к исходникам libXray и прокси Go-модулей.
 #
 # Зависимости: git, go (golang.org), python3 и Android NDK — его ставит
 # сама Android Studio: Settings → Languages & Frameworks → Android SDK →
@@ -16,6 +11,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="${ROOT}/app/libs"
+# Этот коммит libXray собирает Xray-core v26.11.9.
+LIBXRAY_REVISION="6e33510350d18a9b906495ff81ae9eb572144ddd"
 CACHE="${HOME}/Library/Caches/lifevpn/libxray-src"
 
 log() { echo "$1" >&2; }
@@ -90,15 +87,12 @@ export PATH="${GOBIN_DIR}:${PATH}"
 
 mkdir -p "$CACHE" "$DEST"
 
-if [ -d "${CACHE}/.git" ]; then
-  log "Обновляю исходники libXray..."
-  git -C "$CACHE" fetch --depth 1 origin main >&2
-  git -C "$CACHE" reset --hard origin/main >&2
-else
-  log "Клонирую XTLS/libXray..."
-  rm -rf "$CACHE"
-  git clone --depth 1 https://github.com/XTLS/libXray.git "$CACHE" >&2
+if [ ! -d "${CACHE}/.git" ]; then
+  git -C "$CACHE" init -q
+  git -C "$CACHE" remote add origin https://github.com/XTLS/libXray.git
 fi
+git -C "$CACHE" fetch --depth 1 origin "$LIBXRAY_REVISION" >&2
+git -C "$CACHE" reset --hard FETCH_HEAD >&2
 
 log "Ставлю инструменты сборки (gomobile) и компилирую под Android — это"
 log "тянет Go-модули и исходники Xray-core; первый раз может занять 10-20 минут."
