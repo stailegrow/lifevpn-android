@@ -58,7 +58,7 @@ fun SubscriptionCard(
     onDelete: () -> Unit,
     onRename: (String) -> Unit,
     modifier: Modifier = Modifier,
-    emphasizedModule: Boolean = false,
+    emphasizedModule: Boolean = true,
 ) {
     val palette = LocalPalette.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -199,7 +199,7 @@ fun ServersCard(
     onPingAll: (() -> Unit)?,
     isPinging: Boolean,
     modifier: Modifier = Modifier,
-    emphasizedModule: Boolean = false,
+    emphasizedModule: Boolean = true,
 ) {
     val palette = LocalPalette.current
 

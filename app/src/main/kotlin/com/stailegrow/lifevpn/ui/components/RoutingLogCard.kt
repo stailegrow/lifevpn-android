@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -71,7 +72,7 @@ fun RoutingLogCard(modifier: Modifier = Modifier) {
         (if (filter == null) entries else entries.filter { it.route == filter }).take(150)
     }
 
-    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+    val exporter = if (LocalInspectionMode.current) null else rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
             scope.launch {
                 withContext(Dispatchers.IO) {
@@ -99,7 +100,7 @@ fun RoutingLogCard(modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .clip(cutRect(16.dp))
                     .background(palette.accent.copy(alpha = if (enabled) 0.14f else 0.06f))
-                    .clickable(enabled = enabled) { exporter.launch(RoutingLog.exportFileName()) }
+                    .clickable(enabled = enabled) { exporter?.launch(RoutingLog.exportFileName()) }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Text(

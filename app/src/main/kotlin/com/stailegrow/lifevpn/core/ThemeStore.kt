@@ -17,7 +17,9 @@ object ThemeStore {
     private const val PREFS_NAME = "max_strike_theme"
     private const val KEY_PALETTE_ID = "palette_id"
     private const val KEY_LIFE_APPLIED = "life_applied"
-    const val DEFAULT_PALETTE_ID = "life"
+    private const val KEY_HOLIDAY_APPLIED = "holiday_3_3_1_applied"
+    private const val KEY_PRE_HOLIDAY = "palette_before_holiday_3_3_1"
+    const val DEFAULT_PALETTE_ID = "holiday"
 
     private var prefs: SharedPreferences? = null
 
@@ -28,14 +30,21 @@ object ThemeStore {
         if (prefs != null) return
         val store = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = store
-        // A saved choice wins over the previous one-time default migration.
+        // A one-time seasonal migration for 3.3.1, preserving the previous choice.
         val saved = store.getString(KEY_PALETTE_ID, null)
-        val id = normalize(saved)
-        if (saved != id || !store.getBoolean(KEY_LIFE_APPLIED, false)) {
-            store.edit().putString(KEY_PALETTE_ID, id).putBoolean(KEY_LIFE_APPLIED, true).apply()
+        val applied = store.getBoolean(KEY_HOLIDAY_APPLIED, false)
+        val id = initialPalette(saved, applied)
+        if (!applied || saved != id || !store.getBoolean(KEY_LIFE_APPLIED, false)) {
+            val editor = store.edit().putString(KEY_PALETTE_ID, id)
+                .putBoolean(KEY_HOLIDAY_APPLIED, true).putBoolean(KEY_LIFE_APPLIED, true)
+            if (!applied && saved != null) editor.putString(KEY_PRE_HOLIDAY, normalize(saved))
+            editor.apply()
         }
         _paletteId.value = id
     }
+
+    internal fun initialPalette(saved: String?, holidayApplied: Boolean): String =
+        if (!holidayApplied) DEFAULT_PALETTE_ID else normalize(saved)
 
     internal fun normalize(id: String?): String = when (id) {
         "life", "panel", "amber" -> "life"
@@ -43,7 +52,7 @@ object ThemeStore {
         "peach", "sky", "mint", "lavender" -> "peach"
         "rose" -> "rose"
         "holiday" -> "holiday"
-        else -> DEFAULT_PALETTE_ID
+        else -> "life"
     }
 
     fun select(id: String) {

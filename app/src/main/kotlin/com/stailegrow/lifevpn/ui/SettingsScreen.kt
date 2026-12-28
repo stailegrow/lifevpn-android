@@ -88,7 +88,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RoutingCard(modifier: Modifier = Modifier) {
+internal fun RoutingCard(modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     val presetID by RoutingStore.presetID.collectAsState()
     val customDomains by SettingsStore.customDirectDomains.collectAsState()
@@ -511,7 +511,7 @@ private fun ToggleRow(label: String, caption: String?, checked: Boolean, onCheck
  * компилятором (сборка на этой машине недоступна).
  */
 @Composable
-private fun UpdateCard(modifier: Modifier = Modifier) {
+internal fun UpdateCard(modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     val context = LocalContext.current
     val state by UpdateChecker.state.collectAsState()
@@ -582,7 +582,7 @@ private fun UpdateCard(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AboutCard(modifier: Modifier = Modifier) {
+internal fun AboutCard(modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     HudCard(title = L.t("О программе", "About"), modifier = modifier) {
         Column {

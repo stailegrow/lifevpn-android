@@ -47,7 +47,7 @@ fun HudCard(
     // "грязной"/просвечивающей и почти нечитаемой. solid=true даёт
     // непрозрачную заливку тем же цветом — для модальных окон.
     solid: Boolean = false,
-    emphasizedModule: Boolean = false,
+    emphasizedModule: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current

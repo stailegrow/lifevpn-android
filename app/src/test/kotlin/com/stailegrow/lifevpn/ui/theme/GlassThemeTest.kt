@@ -19,6 +19,15 @@ class GlassThemeTest {
         assertEquals("life", ThemeStore.normalize(null))
     }
 
+    @Test fun holidayDefaultAppliesOnceAndManualChoiceWins() {
+        assertEquals("holiday", ThemeStore.DEFAULT_PALETTE_ID)
+        for (saved in listOf(null,"life","rose","peach","amoled","holiday")) {
+            assertEquals("holiday", ThemeStore.initialPalette(saved, false))
+            assertEquals(ThemeStore.normalize(saved), ThemeStore.initialPalette(saved, true))
+        }
+        assertEquals("rose", ThemeStore.initialPalette("rose", true))
+    }
+
     @Test fun glassOnlyChangesAlphaAndOpaqueFallbackPreservesRgb() {
         for (p in Palette.all) {
             val fill = p.glassFill()
