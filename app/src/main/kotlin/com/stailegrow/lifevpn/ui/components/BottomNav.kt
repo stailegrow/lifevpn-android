@@ -4,11 +4,14 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -40,31 +43,23 @@ enum class AppTab(val labelRU: String, val labelEN: String) {
     SETTINGS("НАСТРОЙКИ", "SETTINGS"),
 }
 
-internal const val NAV_HEIGHT_DP = 68f
+internal const val NAV_HEIGHT_DP = 72f
 internal const val NAV_SCALE = NAV_HEIGHT_DP / 58f
-internal const val NAV_ICON_DP = 26f
+internal const val NAV_ICON_DP = 30f
 internal fun navIconTop(liftFraction:Float):Float = (37f - 7f*liftFraction.coerceIn(0f,1f))*NAV_SCALE - NAV_ICON_DP/2f
 
 internal fun tabProximity(index: Int, position: Float): Float = (1f - abs(index - position)).coerceIn(0f, 1f)
 internal fun navCenter(width: Float, position: Float, count: Int): Float = width * (position.coerceIn(0f, count - 1f) + .5f) / count
-internal fun waveHalfWidth(width: Float): Float = min(width / AppTab.entries.size * .40f, 29f)
-/** Invert the exact symmetric cubic upper contour. Icon center follows the
- * midpoint between local upper contour and bottom edge, never the tip. */
+internal fun waveHalfWidth(width: Float): Float = min(width / AppTab.entries.size * .46f, 33f)
+/** Cosine-cubed compact dome, with zero first and second derivatives at
+ * its shoulders: the continuous glass contour softly meets the rest of the
+ * capsule, without corners or a flat shelf. */
 internal data class WaveProfile(val lift: Float, val slope: Float)
 internal fun waveProfile(distance: Float, half: Float): WaveProfile {
     if (half <= 0f || abs(distance) >= half) return WaveProfile(0f,0f)
-    if (distance == 0f) return WaveProfile(1f,0f)
-    val x = -abs(distance) / half
-    var lo = 0f; var hi = 1f
-    repeat(14) {
-        val t = (lo + hi) / 2f; val u = 1f - t
-        val curveX = -u*u*u - 1.56f*u*u*t - 1.86f*u*t*t
-        if (curveX < x) lo = t else hi = t
-    }
-    val t = (lo + hi) / 2f; val u = 1f - t
-    val dx = 3f*(.48f*u*u - .20f*u*t + .62f*t*t)
-    val slope = (6f*t*u / dx / half) * if (distance < 0f) 1f else -1f
-    return WaveProfile(t*t*(3f - 2f*t),slope)
+    val a = (PI/2).toFloat() * distance / half
+    val c = cos(a); val s = sin(a)
+    return WaveProfile(c*c*c,-3f*c*c*s*(PI/2).toFloat()/half)
 }
 internal fun waveLiftFraction(distance: Float, half: Float): Float = waveProfile(distance,half).lift
 
@@ -90,7 +85,7 @@ internal fun navShoulderPoint(left: Float,right: Float,top:Float,radius:Float,ce
 fun BottomNav(selected: AppTab, onSelect: (AppTab) -> Unit, modifier: Modifier = Modifier) {
     val position by animateFloatAsState(
         selected.ordinal.toFloat(),
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 225f),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 180f),
         label = "liquid navigation",
     )
     BottomNavSurface(selected, onSelect, position, modifier)
@@ -98,7 +93,7 @@ fun BottomNav(selected: AppTab, onSelect: (AppTab) -> Unit, modifier: Modifier =
 
 /** Deterministic phase also allows actual Compose host rendering of transitions. */
 @Composable
-internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, position: Float, modifier: Modifier = Modifier) {
+internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, position: Float, modifier: Modifier = Modifier, testInteractions: Map<AppTab, MutableInteractionSource>? = null) {
     val palette = LocalPalette.current
     val opaque = LocalOpaqueGlass.current
     val tabs = AppTab.entries
@@ -170,8 +165,13 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
                 val proximity = tabProximity(index, effectivePosition)
                 val restingColor = if (palette.isDark) palette.textSecondary else palette.textPrimary
                 val activeColor = if (palette.isDark) palette.accent else palette.textPrimary
-                val color = lerp(restingColor, activeColor, proximity)
-                Box(Modifier.weight(1f).fillMaxHeight().selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(tab) })
+                // Do not inherit Material ripple: each tab previously drew a
+                // rectangular pressed overlay over the custom liquid capsule.
+                // Keep one real interaction source and only tint the actual icon.
+                val interactions = testInteractions?.get(tab) ?: remember { MutableInteractionSource() }
+                val pressed by interactions.collectIsPressedAsState()
+                val color = lerp(restingColor, activeColor, proximity).let { if (pressed) it.copy(alpha = it.alpha * .87f) else it }
+                Box(Modifier.weight(1f).fillMaxHeight().selectable(selected = isSelected, interactionSource = interactions, indication = null, role = Role.Tab, onClick = { onSelect(tab) })
                     .semantics { contentDescription = L.t(tab.labelRU, tab.labelEN) }) {
                     // Exact scaled interior midpoint, preserve the approved drop centering.
                     // Every icon derives its lift from the same moving Bezier contour.

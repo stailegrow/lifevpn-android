@@ -1,6 +1,13 @@
 package com.stailegrow.lifevpn.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.geometry.Offset
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Surface
@@ -303,3 +310,100 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
 @Composable private fun HomeDockGestureInset()=GlassFixture(Palette.holiday,heroBottom=true,bottomInsetDp=24,scrollToEnd=true,previewPhase=8.0)
 @Preview(name="Three button nav inset 48dp",widthDp=320,heightDp=740,fontScale=1.3f,showBackground=true)
 @Composable private fun HomeDockThreeButtonInset()=GlassFixture(Palette.holiday,heroBottom=true,bottomInsetDp=48,scrollToEnd=true,previewPhase=8.0)
+
+/** The EXACT source consumed by production selectable is seeded with actual
+ * PressInteraction events for host-based render verification (not a fake block).
+ * Real pointer dispatch is not supported by the host-only preview renderer. */
+private class RenderPressSource(held:Boolean):MutableInteractionSource {
+    private val flow=MutableSharedFlow<Interaction>(replay=2,extraBufferCapacity=2)
+    override val interactions:Flow<Interaction> = flow
+    init {
+        val down=PressInteraction.Press(Offset(20f,20f));flow.tryEmit(down)
+        if(!held)flow.tryEmit(PressInteraction.Release(down))
+    }
+    override suspend fun emit(interaction:Interaction) { flow.emit(interaction) }
+    override fun tryEmit(interaction:Interaction):Boolean=flow.tryEmit(interaction)
+}
+@Composable private fun PressNavFixture(phase:Float,held:Boolean=false,selected:AppTab=AppTab.SETTINGS) {
+    LifeVpnPaletteTheme(Palette.holiday) {
+        Surface(color=Palette.holiday.background,modifier=Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                AppBackground(false,Modifier.fillMaxSize())
+                val interactions=remember(held){mapOf(AppTab.SETTINGS to RenderPressSource(held))}
+                BottomNavSurface(selected,{},phase,Modifier.align(androidx.compose.ui.Alignment.Center).padding(horizontal=20.dp),testInteractions=interactions)
+            }
+        }
+    }
+}
+@Preview(name="Touch before down",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Before()=PressNavFixture(0f,false,AppTab.HOME)
+@Preview(name="Touch held down on Settings",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Down()=PressNavFixture(0f,true,AppTab.HOME)
+@Preview(name="Touch released",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Up()=PressNavFixture(0f,false,AppTab.SETTINGS)
+
+@Preview(name="Motion 332 00",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion00()=PressNavFixture(0.000000f)
+
+@Preview(name="Motion 332 01",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion01()=PressNavFixture(0.278333f)
+
+@Preview(name="Motion 332 02",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion02()=PressNavFixture(0.849709f)
+
+@Preview(name="Motion 332 03",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion03()=PressNavFixture(1.475643f)
+
+@Preview(name="Motion 332 04",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion04()=PressNavFixture(2.048432f)
+
+@Preview(name="Motion 332 05",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion05()=PressNavFixture(2.528916f)
+
+@Preview(name="Motion 332 06",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion06()=PressNavFixture(2.911746f)
+
+@Preview(name="Motion 332 07",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion07()=PressNavFixture(3.206553f)
+
+@Preview(name="Motion 332 08",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion08()=PressNavFixture(3.428144f)
+
+@Preview(name="Motion 332 09",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion09()=PressNavFixture(3.591713f)
+
+@Preview(name="Motion 332 10",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion10()=PressNavFixture(3.710767f)
+
+@Preview(name="Motion 332 11",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion11()=PressNavFixture(3.796454f)
+
+@Preview(name="Motion 332 12",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion12()=PressNavFixture(3.857562f)
+
+@Preview(name="Motion 332 13",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion13()=PressNavFixture(3.900809f)
+
+@Preview(name="Motion 332 14",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion14()=PressNavFixture(3.931220f)
+
+@Preview(name="Motion 332 15",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion15()=PressNavFixture(3.952486f)
+
+@Preview(name="Motion 332 16",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion16()=PressNavFixture(3.967286f)
+
+@Preview(name="Motion 332 17",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion17()=PressNavFixture(3.977543f)
+
+@Preview(name="Motion 332 18",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion18()=PressNavFixture(3.984625f)
+
+@Preview(name="Motion 332 19",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion19()=PressNavFixture(3.989500f)
+
+@Preview(name="Motion 332 20",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion20()=PressNavFixture(3.992844f)
+
+@Preview(name="Motion 332 21",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun Nav332Motion21()=PressNavFixture(4.000000f)

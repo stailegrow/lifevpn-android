@@ -5,14 +5,27 @@ import org.junit.Test
 
 class BottomNavTest {
     @Test fun enlargedBarAndGlyphPreserveInteriorMidpointAndHitTargetHeight() {
-        assertEquals(68f,NAV_HEIGHT_DP,0f)
-        assertEquals(26f,NAV_ICON_DP,0f)
+        assertEquals(72f,NAV_HEIGHT_DP,0f)
+        assertEquals(30f,NAV_ICON_DP,0f)
         for(i in 0..100) {
             val lift=i/100f
             assertEquals((37f-7f*lift)*NAV_SCALE,navIconTop(lift)+NAV_ICON_DP/2f,.001f)
             assertTrue(navIconTop(lift)>0f && navIconTop(lift)+NAV_ICON_DP<NAV_HEIGHT_DP)
         }
         assertTrue(NAV_HEIGHT_DP>=48f)
+    }
+
+    @Test fun smoothDomeShouldersHaveVanishingSlopeAndCurvature() {
+        for (width in listOf(280f,350f,640f)) {
+            val half=waveHalfWidth(width)
+            assertEquals(0f,waveProfile(half,half).slope,0f)
+            assertEquals(0f,waveProfile(0f,half).slope,0f)
+            val near=waveProfile(half-.02f,half)
+            val closer=waveProfile(half-.01f,half)
+            assertTrue(kotlin.math.abs(near.slope)<.0001f)
+            assertTrue(kotlin.math.abs(closer.slope)<kotlin.math.abs(near.slope)*.3f)
+            assertTrue(near.lift>=0f && closer.lift>=0f)
+        }
     }
 
     @Test fun fixedRoundedShouldersMirrorAndKeepContinuousTangents() {
