@@ -51,9 +51,20 @@ internal fun navIconTop(liftFraction:Float):Float = (37f - 7f*liftFraction.coerc
 
 internal fun tabProximity(index: Int, position: Float): Float = (1f - abs(index - position)).coerceIn(0f, 1f)
 internal fun navCenter(width: Float, position: Float, count: Int): Float = width * (position.coerceIn(0f, count - 1f) + .5f) / count
-internal enum class NavGeometry { STANDARD, SMALLER_CIRCLE, CLOSER_ICONS }
+internal enum class NavGeometry { STANDARD, SMALLER_CIRCLE, CLOSER_ICONS, COMBINED, INVARIANT }
 internal fun navGeometryInset(width:Float,geometry:NavGeometry):Float =
-    if(geometry==NavGeometry.CLOSER_ICONS) min(14f,((width-AppTab.entries.size*48f)/2f).coerceAtLeast(0f)) else 0f
+    when(geometry){
+        NavGeometry.INVARIANT -> {
+            // Spread the five icons as far as the unchanged circular profile permits.
+            // Never trim the contour at an end tab or reduce the hit targets.
+            val original=navInvariantOriginalInset(width)
+            val support=navCrownSupport(navCircleRadius(width,geometry),NAV_CIRCLE_CENTER_Y,NAV_TOP_DP,navCircleBlend(width,geometry))
+            val minInset=(21f*NAV_SCALE+support+.3f-width/10f)/.8f
+            min(original,maxOf(min(18f,original),minInset))
+        }
+        NavGeometry.CLOSER_ICONS,NavGeometry.COMBINED -> min(14f,((width-AppTab.entries.size*48f)/2f).coerceAtLeast(0f))
+        else -> 0f
+    }
 internal fun navGeometryCenter(width:Float,position:Float,geometry:NavGeometry):Float {
     val inset=navGeometryInset(width,geometry)
     return inset+navCenter(width-2f*inset,position,AppTab.entries.size)
@@ -63,8 +74,28 @@ internal fun navGeometryCenter(width:Float,position:Float,geometry:NavGeometry):
 internal const val NAV_CIRCLE_CENTER_Y = 30f * NAV_SCALE
 internal const val NAV_TOP_DP = 18f * NAV_SCALE
 internal const val NAV_BLEND_DP = 8f
-internal fun navCircleBlend(width:Float,geometry:NavGeometry=NavGeometry.STANDARD):Float = min(NAV_BLEND_DP,(NAV_TOP_DP-NAV_CIRCLE_CENTER_Y+navCircleRadius(width,geometry))*.85f)
-internal fun navCircleRadius(width:Float,geometry:NavGeometry=NavGeometry.STANDARD):Float = min(if(geometry==NavGeometry.SMALLER_CIRCLE)24f else 26f,(width/AppTab.entries.size/2f-5.5f).coerceAtLeast(18f))
+internal fun navInvariantOriginalInset(width:Float):Float = min(22f,((width-AppTab.entries.size*48f)/2f).coerceAtLeast(0f))
+internal fun navInvariantRoom(width:Float):Float = (width/10f+.8f*navInvariantOriginalInset(width)-21f*NAV_SCALE-1f).coerceAtLeast(1f)
+internal fun navCircleRadius(width:Float,geometry:NavGeometry=NavGeometry.STANDARD):Float {
+    if(geometry==NavGeometry.INVARIANT) {
+        // Fit a single identical dome entirely on the flat rail, with a 1dp
+        // safety margin. Narrow phones adapt once, never with active index.
+        val room=navInvariantRoom(width);val vertical=NAV_CIRCLE_CENTER_Y-NAV_TOP_DP-3f
+        return min(26f,sqrt(room*room+vertical*vertical))
+    }
+    return min(if(geometry==NavGeometry.SMALLER_CIRCLE || geometry==NavGeometry.COMBINED)24f else 26f,(width/AppTab.entries.size/2f-5.5f).coerceAtLeast(18f))
+}
+internal fun navCircleBlend(width:Float,geometry:NavGeometry=NavGeometry.STANDARD):Float {
+    val radius=navCircleRadius(width,geometry)
+    if(geometry==NavGeometry.INVARIANT) {
+        val room=navInvariantRoom(width)
+        val fit=NAV_CIRCLE_CENTER_Y-NAV_TOP_DP-sqrt((radius*radius-room*room).coerceAtLeast(0f))
+        return min(NAV_BLEND_DP,fit.coerceAtLeast(.2f))
+    }
+    return min(NAV_BLEND_DP,(NAV_TOP_DP-NAV_CIRCLE_CENTER_Y+radius)*.85f)
+}
+internal fun navCrownSupport(radius:Float,circleY:Float,top:Float,blend:Float):Float =
+    sqrt((radius*radius-(circleY-top-blend).coerceAtLeast(0f).let{it*it}).coerceAtLeast(0f))
 internal data class UpperProfile(val y:Float,val dy:Float)
 /** Smooth union of a real circular silhouette and the existing rounded glass
  * capsule. Outside the small tangent blend zone the curve IS the true circle
@@ -82,6 +113,18 @@ internal fun navCircleUpper(baseY:Float,baseDy:Float,dx:Float,distance:Float,cir
     return if(baseY<=y) UpperProfile(baseY-extra,(1f-w)*baseDy+w*circleDy)
         else UpperProfile(y-extra,(1f-w)*circleDy+w*baseDy)
 }
+/** Preserve every point on the fixed capsule corners. The moving crown is
+ * restricted to the flat upper rail; a C2 taper returns to the rail before
+ * the corner begins. No selection-dependent change of the exterior side. */
+internal fun navFixedRailUpper(top:Float,x:Float,dx:Float,startX:Float,endX:Float,center:Float,circleRadius:Float,circleY:Float,blend:Float,guard:Float):UpperProfile {
+    val upper=navCircleUpper(top,0f,dx,x-center,circleRadius,circleY,blend)
+    val distance=min(x-startX,endX-x)
+    val t=(distance/guard).coerceIn(0f,1f)
+    val w=t*t*t*(10f-15f*t+6f*t*t)
+    val sign=if(x-startX<=endX-x)1f else -1f
+    val dw=if(t<=0f || t>=1f)0f else 30f*t*t*(1f-t)*(1f-t)*sign*dx/guard
+    return UpperProfile(top+w*(upper.y-top),w*upper.dy+dw*(upper.y-top))
+}
 internal fun navIconLift(distance:Float,width:Float,geometry:NavGeometry=NavGeometry.STANDARD):Float {
     val radius=navCircleRadius(width,geometry)
     val crest=NAV_CIRCLE_CENTER_Y-radius
@@ -92,7 +135,7 @@ internal fun navIconLift(distance:Float,width:Float,geometry:NavGeometry=NavGeom
 internal data class NavPoint(val x:Float,val y:Float,val dx:Float,val dy:Float)
 /** Fixed circular capsule shoulders are smoothly united with the moving true
  * circle, preserving the vertical tangent at the extreme outer edge. */
-internal fun navShoulderPoint(left: Float,right: Float,top:Float,radius:Float,center:Float,circleRadius:Float,circleY:Float,blend:Float,t:Float,rightSide:Boolean,firstCenter:Float=(left+right)*.1f): NavPoint {
+internal fun navShoulderPoint(left: Float,right: Float,top:Float,radius:Float,center:Float,circleRadius:Float,circleY:Float,blend:Float,t:Float,rightSide:Boolean,firstCenter:Float=(left+right)*.1f,fixedCorner:Boolean=false): NavPoint {
     // Use one mirrored left construction for both endpoints. At the extreme
     // selected tab replace the intersection shoulder with a single tangent
     // cubic: no two arcs meet to make a perceptible indentation. Fade back to
@@ -105,11 +148,11 @@ internal fun navShoulderPoint(left: Float,right: Float,top:Float,radius:Float,ce
         val x=left+radius-radius*cos(angle)
         val y=top+radius-radius*sin(angle)
         val dx=radius*k*sin(angle);val dy=-radius*k*cos(angle)
-        val upper=navCircleUpper(y,dy,dx,x-c,circleRadius,circleY,blend)
+        val upper=if(fixedCorner)UpperProfile(y,dy) else navCircleUpper(y,dy,dx,x-c,circleRadius,circleY,blend)
         return NavPoint(x,upper.y,dx,upper.dy)
     }
     val q=((c-firstCenter)/(totalWidth*.075f)).coerceIn(0f,1f)
-    val weight=1f-q*q*(3f-2f*q)
+    val weight=if(fixedCorner)0f else 1f-q*q*(3f-2f*q)
     val raw=ordinary(u)
     val result=if(weight<=0f)raw else {
         val a=ordinary(0f);val d=ordinary(1f)
@@ -136,7 +179,7 @@ fun BottomNav(selected: AppTab, onSelect: (AppTab) -> Unit, modifier: Modifier =
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 180f),
         label = "liquid navigation",
     )
-    BottomNavSurface(selected, onSelect, position, modifier)
+    BottomNavSurface(selected, onSelect, position, modifier, geometry = NavGeometry.INVARIANT)
 }
 
 /** Deterministic phase also allows actual Compose host rendering of transitions. */
@@ -157,6 +200,8 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
             val circleY = NAV_CIRCLE_CENTER_Y.dp.toPx()
             val blend = navCircleBlend(widthDp,geometry).dp.toPx()
             val firstCenter=navGeometryCenter(widthDp,0f,geometry).dp.toPx()
+            val fixedCorner=geometry==NavGeometry.COMBINED || geometry==NavGeometry.CLOSER_ICONS || geometry==NavGeometry.INVARIANT
+            val invariant=geometry==NavGeometry.INVARIANT
             val radius = min((19f*NAV_SCALE).dp.toPx(), (bottom - top) / 2f)
             // The moving raised contour is lifted from a fixed rounded capsule,
             // including the two shoulder arcs. Each interval is a cubic Hermite
@@ -171,15 +216,27 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
                         a=b
                     }
                 }
-                val first=navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,0f,false,firstCenter)
+                val first=navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,0f,false,firstCenter,fixedCorner)
                 moveTo(first.x,first.y)
-                append(12){ navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,it,false,firstCenter) }
+                append(12){ navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,it,false,firstCenter,fixedCorner) }
                 val startX=left+radius; val endX=right-radius; val span=endX-startX
-                append(ceil(span/4.dp.toPx()).toInt().coerceAtLeast(1)){ t ->
-                    val x=startX+span*t; val upper=navCircleUpper(top,0f,span,x-center,circleRadius,circleY,blend)
+                if(invariant) {
+                    // The raised profile is parameterized locally, independent
+                    // of the selected index: exactly the same Hermite control
+                    // points are translated horizontally for every frame.
+                    val support=navCrownSupport(circleRadius,circleY,top,blend)
+                    lineTo(center-support,top)
+                    append(32){ t ->
+                        val d=(2f*t-1f)*support;val dx=2f*support
+                        val upper=navCircleUpper(top,0f,dx,d,circleRadius,circleY,blend)
+                        NavPoint(center+d,upper.y,dx,upper.dy)
+                    }
+                    lineTo(endX,top)
+                } else append(ceil(span/4.dp.toPx()).toInt().coerceAtLeast(1)){ t ->
+                    val x=startX+span*t; val upper=if(fixedCorner)navFixedRailUpper(top,x,span,startX,endX,center,circleRadius,circleY,blend,8.dp.toPx()) else navCircleUpper(top,0f,span,x-center,circleRadius,circleY,blend)
                     NavPoint(x,upper.y,span,upper.dy)
                 }
-                append(12){ navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,it,true,firstCenter) }
+                append(12){ navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,it,true,firstCenter,fixedCorner) }
             }
             val contour = Path().apply {
                 upper(this)

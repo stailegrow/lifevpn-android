@@ -240,12 +240,11 @@ private fun AppRoot(onToggle: (ProxyConfig) -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 20.dp),
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
             ) {
-                AppTopBar(connected = connected, onAddClick = { addDialogOpen = true })
+                AppTopBar(connected = connected, onAddClick = { addDialogOpen = true }, modifier = Modifier.padding(horizontal = 20.dp))
 
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
                     when (tab) {
                         AppTab.HOME -> HomeScreen(onToggle = onToggle, modifier = Modifier.fillMaxSize(), holidayClock = holidayClock)
                         AppTab.SERVERS -> ServersScreen(modifier = Modifier.fillMaxSize())
@@ -255,7 +254,7 @@ private fun AppRoot(onToggle: (ProxyConfig) -> Unit) {
                     }
                 }
 
-                BottomNav(selected = tab, onSelect = { tab = it })
+                BottomNav(selected = tab, onSelect = { tab = it }, modifier = Modifier.padding(horizontal = 14.dp))
             }
         }
 

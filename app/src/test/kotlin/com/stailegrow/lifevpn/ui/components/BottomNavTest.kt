@@ -4,6 +4,51 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BottomNavTest {
+    @Test fun invariantCrownFitsFixedRailAndIsIdenticalUnderTranslation() {
+        for(width in listOf(280f,292f,300f,350f,362f,640f)) {
+            val r=navCircleRadius(width,NavGeometry.INVARIANT);val blend=navCircleBlend(width,NavGeometry.INVARIANT)
+            val support=navCrownSupport(r,NAV_CIRCLE_CENTER_Y,NAV_TOP_DP,blend)
+            val rail=21f*NAV_SCALE
+            val originalInset=navInvariantOriginalInset(width)
+            assertTrue(navGeometryInset(width,NavGeometry.INVARIANT)<=originalInset)
+            assertTrue(navGeometryInset(width,NavGeometry.INVARIANT)<originalInset || originalInset==0f)
+            assertTrue(navGeometryCenter(width,0f,NavGeometry.INVARIANT)-support>=rail)
+            assertTrue(navGeometryCenter(width,4f,NavGeometry.INVARIANT)+support<=width-rail)
+            val profile=(0..100).map{ i -> navCircleUpper(NAV_TOP_DP,0f,1f,(2f*i/100f-1f)*support,r,NAV_CIRCLE_CENTER_Y,blend) }
+            for(phase in 0..40) {
+                val center=navGeometryCenter(width,phase/10f,NavGeometry.INVARIANT)
+                for(i in 0..100) {
+                    val local=(2f*i/100f-1f)*support;val x=center+local
+                    val v=navCircleUpper(NAV_TOP_DP,0f,1f,x-center,r,NAV_CIRCLE_CENTER_Y,blend)
+                    assertEquals(profile[i].y,v.y,.001f);assertEquals(profile[i].dy,v.dy,.001f)
+                }
+            }
+            assertEquals(NAV_TOP_DP,profile.first().y,.001f);assertEquals(NAV_TOP_DP,profile.last().y,.001f)
+            assertEquals(0f,profile.first().dy,.001f);assertEquals(0f,profile.last().dy,.001f)
+        }
+    }
+
+    @Test fun closerIconsAndCombinedFixedCapsuleCornersDoNotMoveForAnySelection() {
+        val edge=2f*NAV_SCALE;val rad=19f*NAV_SCALE
+        for(width in listOf(280f,350f,640f)) for(right in listOf(false,true)) for(geometry in listOf(NavGeometry.CLOSER_ICONS,NavGeometry.COMBINED)) {
+            val r=navCircleRadius(width,geometry)
+            val first=navGeometryCenter(width,0f,geometry)
+            for(j in 0..20) {
+                val t=j/20f;val baseline=navShoulderPoint(edge,width-edge,NAV_TOP_DP,rad,first,r,NAV_CIRCLE_CENTER_Y,8f,t,right,first,true)
+                for(i in 0..40) {
+                    val center=navGeometryCenter(width,i/10f,geometry)
+                    val point=navShoulderPoint(edge,width-edge,NAV_TOP_DP,rad,center,r,NAV_CIRCLE_CENTER_Y,8f,t,right,first,true)
+                    assertEquals(baseline,point)
+                    val start=edge+rad;val end=width-edge-rad
+                    for(x in listOf(start,end)) {
+                        val upper=navFixedRailUpper(NAV_TOP_DP,x,1f,start,end,center,r,NAV_CIRCLE_CENTER_Y,8f,8f)
+                        assertEquals(NAV_TOP_DP,upper.y,.001f);assertEquals(0f,upper.dy,.001f)
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun comparisonGeometryKeepsHitTargetsAndCircleAligned() {
         for(width in listOf(280f,350f,640f)) for(geometry in NavGeometry.entries) {
             val inset=navGeometryInset(width,geometry)

@@ -30,7 +30,7 @@ import com.stailegrow.lifevpn.ui.theme.Palette
 /** Debug-only Compose host preview, with real UI components and synthetic nodes.
  * No stores, credentials, actual subscriptions, network, activity or VPN. */
 @Composable
-private fun GlassFixture(palette: Palette, settings: Boolean = false, state: ConnectionState = ConnectionState.Connected, previewPhase: Double? = null, tab: AppTab = if (settings) AppTab.SETTINGS else AppTab.HOME, navPosition: Float = tab.ordinal.toFloat(), heroBottom: Boolean = false, bottomInsetDp: Int = 0, scrollToEnd: Boolean = false) {
+private fun GlassFixture(palette: Palette, settings: Boolean = false, state: ConnectionState = ConnectionState.Connected, previewPhase: Double? = null, tab: AppTab = if (settings) AppTab.SETTINGS else AppTab.HOME, navPosition: Float = tab.ordinal.toFloat(), heroBottom: Boolean = false, bottomInsetDp: Int = 0, scrollToEnd: Boolean = false, navGeometry: NavGeometry = NavGeometry.STANDARD, navHeld: Boolean = false) {
     val nodes = listOf(
         ProxyConfig(id="sample-1", name="🇩🇪 Frankfurt", address="frankfurt.example.invalid", security=Security.REALITY),
         ProxyConfig(id="sample-2", name="🇳🇱 Amsterdam", address="amsterdam.example.invalid", security=Security.TLS, transport=Transport.XHTTP),
@@ -41,9 +41,9 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
             Box(Modifier.fillMaxSize()) {
                 val holidayClock = remember { mutableStateOf(HolidayClock(previewPhase ?: 0.0, previewPhase != null)) }
                 AppBackground(animated=previewPhase != null, modifier=Modifier.fillMaxSize(), previewPhaseSeconds=previewPhase, holidayClock=holidayClock)
-                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets(bottom=bottomInsetDp.dp)).padding(horizontal=20.dp, vertical=14.dp)) {
-                    AppTopBar(connected=state is ConnectionState.Connected, onAddClick={})
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets(bottom=bottomInsetDp.dp)).padding(vertical=14.dp)) {
+                    AppTopBar(connected=state is ConnectionState.Connected, onAddClick={},modifier=Modifier.padding(horizontal=20.dp))
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=20.dp)) {
                     if (tab == AppTab.HOME) {
                         HomeModuleLayout(heroBottom, Modifier.fillMaxSize(), holidayClock, listState=if(scrollToEnd) rememberLazyListState(initialFirstVisibleItemIndex=1,initialFirstVisibleItemScrollOffset=10000) else rememberLazyListState(), hero = {
                             ConnectSlab(state, nodes[0].displayName, if (state is ConnectionState.Connected) "192.0.2.1" else null, if (state is ConnectionState.Connected) System.currentTimeMillis()-112000L else null, {}, protocol="VLESS · REALITY", pingMs=48, pingMeasured=true, docked=heroBottom)
@@ -75,7 +75,7 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
                     }
                     }
                     }
-                    BottomNavSurface(tab,{},navPosition)
+                    BottomNavSurface(tab,{},navPosition,modifier=Modifier.padding(horizontal=if(navGeometry==NavGeometry.INVARIANT)14.dp else 20.dp),geometry=navGeometry,testInteractions=if(navHeld)remember{mapOf(AppTab.SETTINGS to RenderPressSource(true))} else null)
                 }
             }
         }
@@ -518,3 +518,165 @@ private class RenderPressSource(held:Boolean,cancelled:Boolean=false):MutableInt
 
 @Preview(name="Compare motion 21",widthDp=390,heightDp=216,showBackground=true)
 @Composable private fun CompareMotion21()=CompareNavFixture(4.000000f)
+
+@Composable private fun CombinedNavFixture(phase:Float,held:Boolean=false) {
+    LifeVpnPaletteTheme(Palette.holiday) {
+        Surface(color=Palette.holiday.background,modifier=Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                AppBackground(false,Modifier.fillMaxSize())
+                val interactions=remember(held){mapOf(AppTab.SETTINGS to RenderPressSource(held))}
+                BottomNavSurface(if(held)AppTab.HOME else AppTab.SETTINGS,{},phase,Modifier.align(androidx.compose.ui.Alignment.Center).padding(horizontal=20.dp),testInteractions=interactions,geometry=NavGeometry.INVARIANT)
+            }
+        }
+    }
+}
+@Preview(name="Combined held",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedHeld()=CombinedNavFixture(0f,true)
+@Preview(name="Combined center",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedCenter()=CombinedNavFixture(2f)
+
+@Preview(name="Combined motion 00",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion00()=CombinedNavFixture(0.000000f)
+
+@Preview(name="Combined motion 01",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion01()=CombinedNavFixture(0.278333f)
+
+@Preview(name="Combined motion 02",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion02()=CombinedNavFixture(0.849709f)
+
+@Preview(name="Combined motion 03",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion03()=CombinedNavFixture(1.475643f)
+
+@Preview(name="Combined motion 04",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion04()=CombinedNavFixture(2.048432f)
+
+@Preview(name="Combined motion 05",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion05()=CombinedNavFixture(2.528916f)
+
+@Preview(name="Combined motion 06",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion06()=CombinedNavFixture(2.911746f)
+
+@Preview(name="Combined motion 07",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion07()=CombinedNavFixture(3.206553f)
+
+@Preview(name="Combined motion 08",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion08()=CombinedNavFixture(3.428144f)
+
+@Preview(name="Combined motion 09",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion09()=CombinedNavFixture(3.591713f)
+
+@Preview(name="Combined motion 10",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion10()=CombinedNavFixture(3.710767f)
+
+@Preview(name="Combined motion 11",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion11()=CombinedNavFixture(3.796454f)
+
+@Preview(name="Combined motion 12",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion12()=CombinedNavFixture(3.857562f)
+
+@Preview(name="Combined motion 13",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion13()=CombinedNavFixture(3.900809f)
+
+@Preview(name="Combined motion 14",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion14()=CombinedNavFixture(3.931220f)
+
+@Preview(name="Combined motion 15",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion15()=CombinedNavFixture(3.952486f)
+
+@Preview(name="Combined motion 16",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion16()=CombinedNavFixture(3.967286f)
+
+@Preview(name="Combined motion 17",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion17()=CombinedNavFixture(3.977543f)
+
+@Preview(name="Combined motion 18",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion18()=CombinedNavFixture(3.984625f)
+
+@Preview(name="Combined motion 19",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion19()=CombinedNavFixture(3.989500f)
+
+@Preview(name="Combined motion 20",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion20()=CombinedNavFixture(3.992844f)
+
+@Preview(name="Combined motion 21",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun CombinedMotion21()=CombinedNavFixture(4.000000f)
+
+@Preview(name="Invariant narrow left",widthDp=320,heightDp=90,showBackground=true)
+@Composable private fun InvariantNarrowLeft()=CombinedNavFixture(0f)
+@Preview(name="Invariant narrow center",widthDp=320,heightDp=90,showBackground=true)
+@Composable private fun InvariantNarrowCenter()=CombinedNavFixture(2f)
+@Preview(name="Invariant narrow right",widthDp=320,heightDp=90,showBackground=true)
+@Composable private fun InvariantNarrowRight()=CombinedNavFixture(4f)
+
+@Preview(name="Full Home invariant",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantHome()=GlassFixture(Palette.holiday,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+@Preview(name="Full Home invariant held",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantHeld()=GlassFixture(Palette.holiday,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT,navHeld=true)
+@Preview(name="Full narrow nav invariant",widthDp=320,heightDp=740,fontScale=1.3f,showBackground=true)
+@Composable private fun FullInvariantNarrow()=GlassFixture(Palette.holiday,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT,bottomInsetDp=48,scrollToEnd=true)
+
+@Preview(name="Full invariant motion 00",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion00()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=0.000000f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 01",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion01()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=0.278333f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 02",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion02()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=0.849709f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 03",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion03()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=1.475643f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 04",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion04()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=2.048432f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 05",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion05()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=2.528916f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 06",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion06()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=2.911746f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 07",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion07()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.206553f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 08",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion08()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.428144f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 09",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion09()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.591713f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 10",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion10()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.710767f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 11",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion11()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.796454f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 12",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion12()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.857562f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 13",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion13()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.900809f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 14",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion14()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.931220f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 15",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion15()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.952486f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 16",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion16()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.967286f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 17",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion17()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.977543f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 18",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion18()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.984625f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 19",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion19()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.989500f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 20",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion20()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=3.992844f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+@Preview(name="Full invariant motion 21",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun FullInvariantMotion21()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=4.000000f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
