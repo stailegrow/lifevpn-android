@@ -52,7 +52,7 @@ import kotlinx.coroutines.delay
  * движения и без переливания цвета.
  */
 @Composable
-fun AppBackground(animated: Boolean, modifier: Modifier = Modifier) {
+fun AppBackground(animated: Boolean, modifier: Modifier = Modifier, previewPhaseSeconds: Double? = null) {
     val palette = LocalPalette.current
     val opaque = LocalOpaqueGlass.current
     val density = LocalDensity.current
@@ -101,16 +101,18 @@ fun AppBackground(animated: Boolean, modifier: Modifier = Modifier) {
         buildVignetteBrush(canvasSize, density, palette.background, opaque)
     }
 
+    val previewPhase = if (preview) previewPhaseSeconds else null
+    val phase = previewPhase ?: elapsedMs / 1000.0
     Canvas(modifier = modifier.onSizeChanged { canvasSize = it }) {
         drawSoftBackground(
             palette = palette,
-            timeSec = elapsedMs / 1000f * 1.25f,
-            animated = elapsedMs > 0L,
+            timeSec = (phase * 1.25).toFloat(),
+            animated = phase > 0.0,
             vignetteBrush = vignetteBrush,
             opaque = opaque,
         )
         if (palette.id == "holiday" && !opaque) {
-            drawHolidaySnow(phase = elapsedMs / 1000.0, frozen = !running)
+            drawHolidaySnow(phase = phase, frozen = !running && previewPhase == null)
         }
     }
 }

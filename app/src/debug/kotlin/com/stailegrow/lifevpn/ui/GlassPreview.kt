@@ -19,7 +19,7 @@ import com.stailegrow.lifevpn.ui.theme.Palette
 /** Debug-only Compose host preview, with real UI components and synthetic nodes.
  * No stores, credentials, actual subscriptions, network, activity or VPN. */
 @Composable
-private fun GlassFixture(palette: Palette, settings: Boolean = false, state: ConnectionState = ConnectionState.Connected) {
+private fun GlassFixture(palette: Palette, settings: Boolean = false, state: ConnectionState = ConnectionState.Connected, previewPhase: Double? = null) {
     val nodes = listOf(
         ProxyConfig(id="sample-1", name="🇩🇪 Frankfurt", address="frankfurt.example.invalid", security=Security.REALITY),
         ProxyConfig(id="sample-2", name="🇳🇱 Amsterdam", address="amsterdam.example.invalid", security=Security.TLS, transport=Transport.XHTTP),
@@ -28,7 +28,7 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
     LifeVpnPaletteTheme(palette) {
         Surface(color=palette.background, modifier=Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
-                AppBackground(animated=false, modifier=Modifier.fillMaxSize())
+                AppBackground(animated=previewPhase != null, modifier=Modifier.fillMaxSize(), previewPhaseSeconds=previewPhase)
                 Column(Modifier.fillMaxSize().padding(horizontal=20.dp, vertical=14.dp)) {
                     AppTopBar(connected=state is ConnectionState.Connected, onAddClick={})
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(12.dp), contentPadding=PaddingValues(top=4.dp,bottom=24.dp)) {
@@ -75,3 +75,10 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
 @Composable private fun GlassHolidayDisconnectedPreview()=GlassFixture(Palette.holiday,state=ConnectionState.Disconnected)
 @Preview(name="New Year selector",widthDp=390,heightDp=860,showBackground=true)
 @Composable private fun GlassHolidaySettingsPreview()=GlassFixture(Palette.holiday,settings=true)
+
+@Preview(name="Snow 0s",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassSnow0Preview()=GlassFixture(Palette.holiday,previewPhase=0.0)
+@Preview(name="Snow 8s",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassSnow8Preview()=GlassFixture(Palette.holiday,previewPhase=8.0)
+@Preview(name="Snow 16s",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassSnow16Preview()=GlassFixture(Palette.holiday,previewPhase=16.0)
