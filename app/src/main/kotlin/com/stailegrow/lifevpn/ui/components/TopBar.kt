@@ -4,6 +4,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -91,15 +96,15 @@ private fun SecureBadge(connected: Boolean) {
 @Composable
 private fun AddButton(onClick: () -> Unit) {
     val palette = LocalPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(36.dp)
-            .clip(CircleShape)
-            .background(palette.glassFill(LocalOpaqueGlass.current))
-            .border(1.dp, palette.glassEdge, CircleShape)
-            .clickable(onClick = onClick),
+            .lifeButtonSurface(CircleShape, palette.glassFill(LocalOpaqueGlass.current), accented = false, pressed = pressed)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick),
     ) {
         Text(text = "+", color = palette.accent, style = HudType.hero(18.sp))
     }

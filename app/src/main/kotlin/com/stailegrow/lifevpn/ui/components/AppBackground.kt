@@ -109,6 +109,9 @@ fun AppBackground(animated: Boolean, modifier: Modifier = Modifier) {
             vignetteBrush = vignetteBrush,
             opaque = opaque,
         )
+        if (palette.id == "holiday" && !opaque) {
+            drawHolidaySnow(phase = elapsedMs / 1000.0, frozen = !running)
+        }
     }
 }
 

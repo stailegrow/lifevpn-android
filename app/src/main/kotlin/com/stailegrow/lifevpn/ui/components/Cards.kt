@@ -2,6 +2,9 @@ package com.stailegrow.lifevpn.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -258,6 +261,8 @@ fun SpeedCard(modifier: Modifier = Modifier) {
     var resultMbps by remember { mutableStateOf<Double?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val shape = cutRect(16.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
 
     fun runTest() {
         if (isTesting) return
@@ -298,9 +303,8 @@ fun SpeedCard(modifier: Modifier = Modifier) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .clip(shape)
-                    .background(palette.accent.copy(alpha = 0.14f))
-                    .clickable(enabled = !isTesting) { runTest() }
+                    .lifeButtonSurface(shape, palette.accent.copy(alpha = 0.14f), accented = true, pressed = pressed)
+                    .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = !isTesting) { runTest() }
                     .padding(horizontal = 16.dp, vertical = 9.dp),
             ) {
                 Text(

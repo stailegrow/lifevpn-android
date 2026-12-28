@@ -57,18 +57,27 @@ fun HudCard(
     // Module chrome only, not the controls nested inside this card. Both
     // strokes are drawn inside the existing outline; no padding or size changes.
     val outerEdge = Color.White.copy(alpha = if (palette.isDark) 0.29f else 0.90f)
-    val innerTop = if (palette.isDark) Color.White.copy(alpha = 0.15f) else palette.textPrimary.copy(alpha = 0.10f)
-    val innerBottom = if (palette.isDark) Color.White.copy(alpha = 0.075f) else palette.textPrimary.copy(alpha = 0.055f)
+    val innerTop = Color.White.copy(alpha = if (palette.isDark) 0.28f else 0.94f)
+    val innerMiddle = if (palette.isDark) Color.White.copy(alpha = 0.11f) else palette.textPrimary.copy(alpha = 0.08f)
+    val innerBottom = if (palette.isDark) Color.White.copy(alpha = 0.065f) else palette.textPrimary.copy(alpha = 0.16f)
     val decoration = when {
         solid -> Modifier // retain the established opaque modal surface
         !emphasizedModule -> if (opaque) Modifier else Modifier.border(1.dp, palette.glassEdge, shape)
         opaque -> Modifier.border(1.dp, palette.textSecondary.copy(alpha = 0.70f), shape)
         else -> Modifier.border(1.7.dp, outerEdge, shape).drawWithCache {
-            val inset = 3.15.dp.toPx()
+            // The stroke is centered on its path; .8/2 added to the 3.15dp inset.
+            // Radius decreases by exactly that centerline inset, including corners.
+            val inset = 3.55.dp.toPx()
             val width = 0.8.dp.toPx()
             val radius = (20.dp.toPx() - inset).coerceAtLeast(0f)
-            val innerBrush = Brush.verticalGradient(listOf(innerTop, innerBottom))
+            val innerBrush = Brush.verticalGradient(0f to innerTop, .50f to innerMiddle, 1f to innerBottom)
+            val lighting = Brush.verticalGradient(
+                0f to Color.White.copy(alpha = if (palette.isDark) 0.045f else 0.11f),
+                .36f to Color.Transparent, .67f to Color.Transparent,
+                1f to Color.Black.copy(alpha = if (palette.isDark) 0.07f else 0.045f),
+            )
             onDrawWithContent {
+                drawRect(lighting)
                 drawContent()
                 if (size.width > inset * 2 && size.height > inset * 2) drawRoundRect(
                     brush = innerBrush,
@@ -83,8 +92,9 @@ fun HudCard(
 
     Column(
         modifier = modifier
-            .then(if (opaque || !emphasizedModule) Modifier else Modifier.shadow(5.dp, shape = shape, clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.22f), spotColor = Color.Black.copy(alpha = 0.28f)))
+            .then(if (opaque || !emphasizedModule) Modifier else Modifier.shadow(9.dp, shape = shape, clip = false,
+                ambientColor = Color.Black.copy(alpha = if (palette.isDark) 0.29f else 0.13f),
+                spotColor = Color.Black.copy(alpha = if (palette.isDark) 0.29f else 0.13f)))
             .clip(shape)
             .background(backgroundColor)
             .then(decoration)

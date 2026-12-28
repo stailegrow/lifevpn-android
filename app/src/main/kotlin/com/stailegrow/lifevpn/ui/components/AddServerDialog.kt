@@ -2,6 +2,9 @@ package com.stailegrow.lifevpn.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -274,6 +277,8 @@ private fun ModeTab(
 @Composable
 private fun DialogButton(text: String, accent: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val palette = LocalPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val shape = cutRect(14.dp)
     val textColor = when {
         !enabled -> palette.textSecondary.copy(alpha = 0.4f)
@@ -285,9 +290,8 @@ private fun DialogButton(text: String, accent: Boolean, enabled: Boolean, onClic
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .clip(shape)
-            .background(backgroundColor)
-            .clickable(enabled = enabled, onClick = onClick)
+            .lifeButtonSurface(shape, backgroundColor, accented = accent, pressed = pressed)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
         Text(text = text, style = HudType.label(12.sp), color = textColor)

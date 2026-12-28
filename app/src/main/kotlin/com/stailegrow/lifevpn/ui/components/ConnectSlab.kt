@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -91,6 +92,7 @@ fun ConnectSlab(
     val connecting = state is ConnectionState.Connecting
     val failed = state is ConnectionState.Failed
     val toggleInteractionSource = remember { MutableInteractionSource() }
+    val pressed by toggleInteractionSource.collectIsPressedAsState()
     val fontScale = LocalDensity.current.fontScale
     val action = if (connected || connecting) L.t("Отключить VPN", "Disconnect VPN") else L.t("Подключить VPN", "Connect VPN")
     HudCard(
@@ -107,14 +109,14 @@ fun ConnectSlab(
             if (horizontal) {
                 val orbSize = minOf(156.dp, availableWidth * 0.47f)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BlobConnectButton(connected, connecting, failed, palette, orbSize)
+                    BlobConnectButton(connected, connecting, failed, palette, orbSize, pressed)
                     Column(Modifier.weight(1f)) {
                         ConnectionDetails(state, serverName, protocol, connectedSinceMillis, pingMs, pingMeasured, externalIP)
                     }
                 }
             } else {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    BlobConnectButton(connected, connecting, failed, palette, minOf(150.dp, availableWidth))
+                    BlobConnectButton(connected, connecting, failed, palette, minOf(150.dp, availableWidth), pressed)
                     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
                         ConnectionDetails(state, serverName, protocol, connectedSinceMillis, pingMs, pingMeasured, externalIP)
                     }
@@ -197,7 +199,7 @@ private fun StatPill(label: String, valueContent: @Composable () -> Unit) {
  * тут не проблема.
  */
 @Composable
-private fun BlobConnectButton(connected: Boolean, connecting: Boolean, failed: Boolean, palette: Palette, outerSize: Dp) {
+private fun BlobConnectButton(connected: Boolean, connecting: Boolean, failed: Boolean, palette: Palette, outerSize: Dp, pressed: Boolean) {
     val infinite = rememberInfiniteTransition(label = "blob")
 
     // Все "часы" анимации теперь идут с ФИКСИРОВАННЫМ периодом, который
@@ -304,6 +306,7 @@ private fun BlobConnectButton(connected: Boolean, connecting: Boolean, failed: B
     val orbitColor = if (connected) palette.good else palette.accentStart
 
     val scaling = outerSize.value / 208f
+    val opaqueDepth = LocalOpaqueGlass.current
 
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(outerSize)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -360,6 +363,19 @@ private fun BlobConnectButton(connected: Boolean, connecting: Boolean, failed: B
                             radius = blobRadius * 0.75f,
                             center = sheenCenter,
                         )
+                    }
+                    if (!opaqueDepth) {
+                        val lighting = Brush.verticalGradient(
+                            0f to Color.White.copy(alpha = 0.20f), .43f to Color.Transparent,
+                            .62f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.22f),
+                            startY = center.y - blobRadius, endY = center.y + blobRadius,
+                        )
+                        clipPath(blobPath) { drawRect(lighting) }
+                        drawPath(blobPath, brush = Brush.verticalGradient(
+                            0f to Color.White.copy(alpha = .24f), .55f to Color.White.copy(alpha = .07f),
+                            1f to Color.Black.copy(alpha = .19f), startY = center.y - blobRadius, endY = center.y + blobRadius,
+                        ), style = Stroke(.9.dp.toPx()))
+                        if (pressed) drawPath(blobPath, Color.Black.copy(alpha = .08f))
                     }
                 }
             }
