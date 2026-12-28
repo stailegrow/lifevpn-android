@@ -39,10 +39,10 @@ internal object DirectHttp {
     private const val MAX_HEADER_BYTES = 64 * 1024
     private val REDIRECTS = setOf(301, 302, 303, 307, 308)
 
-    fun get(start: URL, userAgent: String, timeoutMs: Int): Response {
+    fun get(start: URL, userAgent: String, timeoutMs: Int, allowedHosts: Set<String>? = null): Response {
         var url = start
         for (step in 0..MAX_REDIRECTS) {
-            if (url.protocol?.lowercase() != "https" || url.host.isNullOrEmpty()) {
+            if (url.protocol?.lowercase() != "https" || url.host.isNullOrEmpty() || (allowedHosts != null && (url.host !in allowedHosts || url.port != -1 || url.userInfo != null))) {
                 throw IOException("insecure redirect")
             }
             val reply = exchange(url, userAgent, timeoutMs)

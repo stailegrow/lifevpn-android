@@ -24,8 +24,8 @@ android {
         applicationId = "com.stailegrow.lifevpn"
         minSdk = 24
         targetSdk = 37
-        versionCode = 16
-        versionName = "3.3.2"
+        versionCode = 17
+        versionName = "3.3.3"
 
         // libXray.aar (gomobile-сборка Xray-core) несёт libgojni.so сразу под
         // все 4 ABI (arm64-v8a/armeabi-v7a/x86/x86_64) — каждая копия по

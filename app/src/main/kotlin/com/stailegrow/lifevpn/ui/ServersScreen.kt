@@ -3,11 +3,7 @@ package com.stailegrow.lifevpn.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Text
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -31,9 +27,7 @@ import com.stailegrow.lifevpn.ui.components.LatencyCard
 import com.stailegrow.lifevpn.ui.components.ServersCard
 import com.stailegrow.lifevpn.ui.components.SubscriptionCard
 import com.stailegrow.lifevpn.ui.components.PairingSendDialog
-import com.stailegrow.lifevpn.ui.theme.HudType
-import com.stailegrow.lifevpn.ui.theme.LocalPalette
-import com.stailegrow.lifevpn.ui.theme.cutRect
+import com.stailegrow.lifevpn.ui.components.TvPairingEntryButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -47,7 +41,6 @@ import kotlinx.coroutines.launch
 fun ServersScreen(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val palette = LocalPalette.current
     val hasCamera = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA) }
     var showPairing by remember { mutableStateOf(false) }
 
@@ -89,12 +82,7 @@ fun ServersScreen(modifier: Modifier = Modifier) {
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
     ) {
         if (hasCamera && subscriptions.isNotEmpty()) item(key = "send-subscription-to-tv") {
-            Button(
-                onClick = { showPairing = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = cutRect(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = palette.textPrimary.copy(alpha = 0.07f), contentColor = palette.textPrimary),
-            ) { Text(L.t("Передать подписку на ТВ", "Send subscription to TV"), style = HudType.label(12.sp)) }
+            TvPairingEntryButton(onClick={showPairing=true})
         }
         items(subscriptions, key = { it.id }) { subscription ->
             val nodes = remember(servers, subscription.id) {

@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -130,7 +129,7 @@ fun PairingSendDialog(subscriptions: List<Subscription>, onDismiss: () -> Unit) 
                 PairingSendResult.RECEIVED -> step = SendStep.RECEIVED
                 PairingSendResult.EXPIRED -> fail(L.t("QR-код истёк. Откройте новый на ТВ.", "The QR code expired. Open a new one on the TV."))
                 PairingSendResult.INVALID_SUBSCRIPTION -> fail(L.t("Эту подписку нельзя передать.", "This subscription cannot be transferred."))
-                else -> fail(L.t("ТВ не подтвердил получение. Проверьте общую сеть Wi-Fi и откройте новый QR-код.", "The TV did not acknowledge receipt. Check the shared Wi-Fi network and open a new QR code."))
+                else -> fail(L.t("ТВ не подтвердил получение. Телефон и ТВ должны быть в одной локальной сети (ТВ может быть по Ethernet). Гостевой Wi-Fi или изоляция устройств могут мешать. Откройте новый QR-код на ТВ и попробуйте снова.", "The TV did not acknowledge receipt. Phone and TV must be on the same LAN (wired Ethernet TV is fine). Guest Wi-Fi or client isolation may block access. Open a new TV QR code and retry."))
             }
         }
     }
@@ -175,11 +174,10 @@ fun PairingSendDialog(subscriptions: List<Subscription>, onDismiss: () -> Unit) 
     }
 
     Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        Box(modifier = Modifier.padding(horizontal = 20.dp).widthIn(max = 560.dp).fillMaxWidth()) {
-            HudCard(title = L.t("Передать подписку на ТВ", "Send subscription to TV"), solid = true) {
+        AdaptiveDialogFrame { frame ->
+            HudCard(title = L.t("Передать подписку на ТВ", "Send subscription to TV"), solid = true,modifier=frame) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp - 112).coerceAtLeast(180).dp)
-                        .verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     when (step) {

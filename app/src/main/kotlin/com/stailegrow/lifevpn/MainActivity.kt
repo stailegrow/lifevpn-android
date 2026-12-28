@@ -38,6 +38,7 @@ import androidx.window.layout.WindowLayoutInfo
 import com.stailegrow.lifevpn.ui.FoldAxis
 import com.stailegrow.lifevpn.ui.FoldGap
 import com.stailegrow.lifevpn.ui.components.AdaptiveAppFrame
+import com.stailegrow.lifevpn.ui.components.LocalAdaptiveFold
 import androidx.compose.ui.Modifier
 import com.stailegrow.lifevpn.core.ConnectionManager
 import com.stailegrow.lifevpn.core.ConnectionState
@@ -278,24 +279,24 @@ private fun AppRoot(onToggle: (ProxyConfig) -> Unit, foldFeature: FoldingFeature
             }
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Box(Modifier.fillMaxSize().onGloballyPositioned { safeOrigin = it.positionInWindow() }) {
-                    AdaptiveAppFrame(tab, { tabName = it.name }, connected, { addDialogOpen = true }, fold=foldGap) {
-                        screenState.SaveableStateProvider(tab.name) {
-                            when (tab) {
-                                AppTab.HOME -> HomeScreen(onToggle = onToggle, modifier = Modifier.fillMaxSize(), holidayClock = holidayClock)
-                                AppTab.SERVERS -> ServersScreen(modifier = Modifier.fillMaxSize())
-                                AppTab.STATS -> StatsScreen(modifier = Modifier.fillMaxSize())
-                                AppTab.LOGS -> LogsScreen(modifier = Modifier.fillMaxSize())
-                                AppTab.SETTINGS -> SettingsScreen(modifier = Modifier.fillMaxSize())
+                    CompositionLocalProvider(LocalAdaptiveFold provides foldGap) {
+                        AdaptiveAppFrame(tab, { tabName = it.name }, connected, { addDialogOpen = true }, fold=foldGap) {
+                            screenState.SaveableStateProvider(tab.name) {
+                                when (tab) {
+                                    AppTab.HOME -> HomeScreen(onToggle = onToggle, modifier = Modifier.fillMaxSize(), holidayClock = holidayClock)
+                                    AppTab.SERVERS -> ServersScreen(modifier = Modifier.fillMaxSize())
+                                    AppTab.STATS -> StatsScreen(modifier = Modifier.fillMaxSize())
+                                    AppTab.LOGS -> LogsScreen(modifier = Modifier.fillMaxSize())
+                                    AppTab.SETTINGS -> SettingsScreen(modifier = Modifier.fillMaxSize())
+                                }
                             }
                         }
+                        if(addDialogOpen)AddServerDialog(onDismiss={addDialogOpen=false})
                     }
                 }
             }
         }
 
-        if (addDialogOpen) {
-            AddServerDialog(onDismiss = { addDialogOpen = false })
-        }
     }
     }
 }

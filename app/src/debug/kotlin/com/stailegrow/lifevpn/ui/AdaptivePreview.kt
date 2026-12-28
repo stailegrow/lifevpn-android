@@ -43,6 +43,7 @@ import com.stailegrow.lifevpn.ui.theme.*
                             item(key="servers"){ ServersCard("Серверы",nodes,nodes[0].id,nodes[0].id,true,pings.keys,pings,{},null,{},false) }
                         }
                         AppTab.SERVERS->AdaptiveModuleGrid(Modifier.fillMaxSize()) {
+                            item(key="send-subscription-to-tv",span=StaggeredGridItemSpan.FullLine){ TvPairingEntryButton({}) }
                             item(key="subscription",span=StaggeredGridItemSpan.FullLine){ SubscriptionCard(subscription,nodes.size,false,{},{},{}) }
                             item(key="servers",span=StaggeredGridItemSpan.FullLine){ ServersCard("Узлы",nodes,nodes[0].id,nodes[0].id,true,pings.keys,pings,{},{},{},false) }
                         }
@@ -84,3 +85,7 @@ import com.stailegrow.lifevpn.ui.theme.*
 @Preview(name="Servers wide",widthDp=1280,heightDp=800) @Composable private fun AdaptiveServersWide()=AdaptiveFixture(Palette.life,AppTab.SERVERS)
 @Preview(name="Stats wide",widthDp=1280,heightDp=800) @Composable private fun AdaptiveStatsWide()=AdaptiveFixture(Palette.amoled,AppTab.STATS)
 @Preview(name="Logs wide",widthDp=1280,heightDp=800) @Composable private fun AdaptiveLogsWide()=AdaptiveFixture(Palette.rose,AppTab.LOGS)
+
+@Preview(name="Pairing 280 cover",widthDp=280,heightDp=653) @Composable private fun AdaptivePairingCover()=AdaptiveFixture(Palette.holiday,AppTab.SERVERS)
+@Preview(name="Pairing book hinge",widthDp=720,heightDp=880) @Composable private fun AdaptivePairingBook()=AdaptiveFixture(Palette.holiday,AppTab.SERVERS,FoldGap(FoldAxis.VERTICAL,350f,370f))
+@Preview(name="Pairing wide tablet",widthDp=1280,heightDp=800) @Composable private fun AdaptivePairingWide()=AdaptiveFixture(Palette.holiday,AppTab.SERVERS)

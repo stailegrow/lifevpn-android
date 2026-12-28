@@ -21,6 +21,9 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Проверка обновлений через GitHub Releases открытого репозитория
@@ -40,7 +43,11 @@ import java.net.URL
  */
 object UpdateChecker {
 
-    private const val RELEASES_API_URL = "https://api.github.com/repos/stailegrow/lifevpn-android/releases/latest"
+    private const val CANONICAL_REPO = "stailegrow/Life"
+    private const val LEGACY_REPO = "stailegrow/lifevpn-android"
+    private const val TV_CHANNEL = false
+    private val releaseHosts = setOf("github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "github-releases.githubusercontent.com")
+    private val rejectedAssets = java.util.Collections.synchronizedSet(linkedSetOf<String>())
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 15_000
 
@@ -53,6 +60,8 @@ object UpdateChecker {
         val notes: String,
         val downloadUrl: String,
         val apkSizeBytes: Long,
+        val sha256: String = "",
+        val repository: String = LEGACY_REPO,
     )
 
     sealed class State {
@@ -135,6 +144,10 @@ object UpdateChecker {
                 }
                 _state.value = State.ReadyToInstall(info, file)
             } catch (e: Exception) {
+                if (rejectedAssets.contains(info.downloadUrl + "#" + info.sha256)) {
+                    val alternate = runCatching { checkBlocking(BuildConfig.VERSION_NAME) }.getOrNull()
+                    if (alternate != null) { _state.value = State.Available(alternate); return@launch }
+                }
                 // Сбой сети/GitHub после всех попыток — даём скачать вручную.
                 val manual = e is UpdateException && e.retryable && openReleasePage(appContext, info)
                 val reason = e.message ?: L.t("Не удалось скачать обновление.", "Could not download the update.")
@@ -161,80 +174,85 @@ object UpdateChecker {
 
     /** Блокирующий вызов — звать только с Dispatchers.IO. Возвращает
      *  null, если релиз на GitHub не новее текущей версии. */
-    fun checkBlocking(currentVersion: String): UpdateInfo? {
-        val connection = try {
-            URL(RELEASES_API_URL).openConnection() as HttpURLConnection
-        } catch (e: Exception) {
-            throw UpdateException(L.t("Неверный адрес GitHub API.", "Invalid GitHub API address."))
-        }
+    fun checkBlocking(currentVersion: String): UpdateInfo? = discover { repo -> loadRepo(repo, currentVersion) }
+
+    internal fun discover(load: (String) -> UpdateInfo?): UpdateInfo? {
+        val sources = if (TV_CHANNEL) listOf(CANONICAL_REPO) else listOf(CANONICAL_REPO, LEGACY_REPO)
+        val executor = Executors.newFixedThreadPool(sources.size)
+        try {
+            val tasks = sources.map { repo -> java.util.concurrent.Callable { load(repo) } }
+            // One shared deadline, not two sequential network timeouts.
+            val futures = executor.invokeAll(tasks, 25, TimeUnit.SECONDS)
+            var succeeded = false
+            val candidates = futures.mapNotNull { f ->
+                try { f.get().also { succeeded = true } } catch (_: Exception) { null }
+            }
+            if (!succeeded) throw UpdateException(L.t("Не удалось проверить источники обновлений.", "Could not check update sources."), true)
+            return candidates.reduceOrNull { best, next -> if (isNewerVersion(next.version, best.version)) next else best }
+        } finally { executor.shutdownNow() }
+    }
+
+    // Testable transport seam: production still uses the exact same HTTPS
+    // URLConnection, deadlines, parser and redirect policy; no endpoint override.
+    internal fun loadRepo(repo: String, currentVersion: String,
+        openConnection: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection }): UpdateInfo? {
+        val canonical = repo == CANONICAL_REPO
+        val api = "https://api.github.com/repos/$repo/releases" + if (canonical) "?per_page=100" else "/latest"
+        val connection = openConnection(api)
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = READ_TIMEOUT_MS
         connection.setRequestProperty("Accept", "application/vnd.github+json")
-        connection.instanceFollowRedirects = true
-
+        connection.instanceFollowRedirects = false
         try {
-            val code = try {
-                connection.responseCode
-            } catch (e: java.io.IOException) {
-                throw UpdateException(L.t("Не удалось связаться с GitHub (${e.message ?: "таймаут"}).", "Could not reach GitHub (${e.message ?: "timeout"})."))
+            val code = connection.responseCode
+            if (code == 404) return null
+            if (code != 200) throw UpdateException("GitHub HTTP $code")
+            val out = java.io.ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(8192)
+                while (true) { val n = input.read(buffer); if (n < 0) break; if (out.size() + n > 4 * 1024 * 1024) throw UpdateException("Release metadata too large"); out.write(buffer,0,n) }
             }
-            if (code !in 200..299) {
-                throw UpdateException(L.t("GitHub вернул код $code.", "GitHub returned code $code."))
-            }
-
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val json = try {
-                JSONObject(body)
-            } catch (e: Exception) {
-                throw UpdateException(L.t("Не удалось разобрать ответ GitHub.", "Could not parse GitHub's reply."))
-            }
-
-            val tagName = json.optString("tag_name", "")
-            if (tagName.isEmpty()) {
-                throw UpdateException(L.t("В ответе GitHub нет версии релиза.", "GitHub's reply has no release version."))
-            }
-            val version = tagName.removePrefix("v").removePrefix("V")
-            val notes = json.optString("body", "")
-
-            val assets: JSONArray = json.optJSONArray("assets") ?: JSONArray()
-            var apkUrl: String? = null
-            var apkSize = 0L
-            for (i in 0 until assets.length()) {
-                val asset = assets.optJSONObject(i) ?: continue
-                val name = asset.optString("name", "")
-                if (name.endsWith(".apk", ignoreCase = true)) {
-                    apkUrl = asset.optString("browser_download_url", "").ifEmpty { null }
-                    apkSize = asset.optLong("size", 0L)
-                    break
-                }
-            }
-            if (apkUrl == null || !isOwnReleaseAsset(apkUrl)) {
-                throw UpdateException(L.t("В релизе на GitHub нет прикреплённого APK.", "The GitHub release has no attached APK."))
-            }
-
-            if (!isNewerVersion(version, currentVersion)) return null
-
-            return UpdateInfo(
-                version = version,
-                tagName = tagName,
-                notes = notes,
-                downloadUrl = apkUrl,
-                apkSizeBytes = apkSize,
-            )
-        } finally {
-            connection.disconnect()
-        }
+            val body = out.toString("UTF-8")
+            val releases = if (canonical) JSONArray(body) else JSONArray().put(JSONObject(body))
+            if (releases.length() > 100) throw UpdateException("Release list too large")
+            return (0 until releases.length()).mapNotNull { i -> releases.optJSONObject(i)?.let { parseRelease(it, repo, currentVersion) } }
+                .filterNot { rejectedAssets.contains(it.downloadUrl + "#" + it.sha256) }
+                .reduceOrNull { best, next -> if (isNewerVersion(next.version, best.version)) next else best }
+        } finally { connection.disconnect() }
     }
 
-    /** Скачиваем только файлы релизов своего репозитория и только по https.
-     *  HttpURLConnection сам не переходит по перенаправлению со сменой
-     *  протокола (https → http), так что цепочка остаётся защищённой. */
-    internal fun isOwnReleaseAsset(url: String): Boolean = try {
-        val parsed = URL(url)
-        parsed.protocol == "https" && parsed.host == "github.com" &&
-            parsed.path.startsWith("/stailegrow/lifevpn-android/releases/download/")
-    } catch (e: Exception) {
-        false
+    internal fun parseRelease(json: JSONObject, repo: String, currentVersion: String): UpdateInfo? {
+        if (repo != CANONICAL_REPO && (TV_CHANNEL || repo != LEGACY_REPO)) return null
+        if (!json.has("draft") || !json.has("prerelease") || json.optBoolean("draft", true) || json.optBoolean("prerelease", true)) return null
+        val prefix = if (repo == CANONICAL_REPO) (if (TV_CHANNEL) "android-tv-v" else "android-v") else "v"
+        val tag = json.optString("tag_name", "")
+        if (!tag.startsWith(prefix)) return null
+        val version = tag.removePrefix(prefix)
+        if (!isNewerVersion(version, currentVersion)) return null
+        val expected = if (TV_CHANNEL) "LifeVPN-TV-$version.apk" else "LifeVPN-$version.apk"
+        val assets = json.optJSONArray("assets") ?: return null
+        if (assets.length() > 100) return null
+        val matches = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }.filter { it.optString("name") == expected }
+        val asset = matches.singleOrNull() ?: return null
+        val url = asset.optString("browser_download_url")
+        val size = asset.optLong("size", 0L)
+        val digest = asset.optString("digest")
+        if (url != "https://github.com/$repo/releases/download/$tag/$expected" || size !in 1..MAX_APK_BYTES || !Regex("sha256:[0-9a-f]{64}").matches(digest)) return null
+        return UpdateInfo(version, tag, json.optString("body", "").take(65536), url, size, digest.removePrefix("sha256:"), repo)
+    }
+
+    internal fun isOwnReleaseAsset(url: String): Boolean {
+        val repositories = if (TV_CHANNEL) listOf(CANONICAL_REPO) else listOf(CANONICAL_REPO, LEGACY_REPO)
+        return repositories.any { repo ->
+            val base = "https://github.com/$repo/releases/download/"
+            if (!url.startsWith(base)) false else {
+                val path = url.removePrefix(base).split('/')
+                val prefix = if (repo == CANONICAL_REPO) (if (TV_CHANNEL) "android-tv-v" else "android-v") else "v"
+                val tag = path.firstOrNull().orEmpty()
+                val version = tag.removePrefix(prefix)
+                path.size == 2 && tag.startsWith(prefix) && versionParts(version) != null && path[1] == (if (TV_CHANNEL) "LifeVPN-TV-$version.apk" else "LifeVPN-$version.apk")
+            }
+        }
     }
 
     /** Верхняя граница размера APK — защита от бесконечной загрузки. */
@@ -248,11 +266,12 @@ object UpdateChecker {
      * чужого файла, а не замена его проверки.
      */
     @Suppress("DEPRECATION")
-    internal fun verifyDownloadedApk(context: Context, apk: File) {
+    internal fun verifyDownloadedApk(context: Context, apk: File, expectedVersion: String? = null) {
         val pm = context.packageManager
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
         val archive: PackageInfo = pm.getPackageArchiveInfo(apk.absolutePath, flags)
             ?: throw UpdateException(L.t("Скачанный файл не является APK.", "The downloaded file is not an APK."))
+        if (expectedVersion != null && archive.versionName != expectedVersion) throw UpdateException("APK version does not match release")
         if (archive.packageName != context.packageName) {
             throw UpdateException(L.t("В скачанном APK другое приложение — обновление не установлено.", "The downloaded APK is a different app — the update was not installed."))
         }
@@ -278,21 +297,24 @@ object UpdateChecker {
     /** Простое сравнение версий вида "2.3.0" по числовым компонентам —
      *  ни SemVer с суффиксами (-beta и т.п.), ни версии другой длины тут
      *  не встречаются, у проекта всегда versionName вида "X.Y.Z". */
+    private fun versionParts(value: String): List<Int>? {
+        val basic = "(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})"
+        val pattern = if (TV_CHANNEL) "$basic(?:-tv\\.([1-9][0-9]{0,8}))?" else basic
+        val match = Regex(pattern).matchEntire(value) ?: return null
+        val base = match.groupValues.drop(1).take(3).map { it.toIntOrNull() ?: return null }
+        if (!TV_CHANNEL) return base
+        // A final TV release outranks its preview, but phone tags never enter this feed.
+        return base + (match.groupValues.getOrNull(4)?.toIntOrNull() ?: Int.MAX_VALUE)
+    }
     private fun isNewerVersion(remote: String, current: String): Boolean {
-        val r = remote.split(".").map { it.toIntOrNull() ?: 0 }
-        val c = current.split(".").map { it.toIntOrNull() ?: 0 }
-        val len = maxOf(r.size, c.size)
-        for (i in 0 until len) {
-            val rv = r.getOrElse(i) { 0 }
-            val cv = c.getOrElse(i) { 0 }
-            if (rv != cv) return rv > cv
-        }
+        val a = versionParts(remote) ?: return false; val b = versionParts(current) ?: return false
+        for (i in a.indices) if (a[i] != b[i]) return a[i] > b[i]
         return false
     }
 
     /** Страница релиза на GitHub: запасной путь, если скачать не вышло. */
     private fun openReleasePage(context: Context, info: UpdateInfo): Boolean = try {
-        val page = "https://github.com/stailegrow/lifevpn-android/releases/tag/${Uri.encode(info.tagName)}"
+        val page = "https://github.com/${info.repository}/releases/tag/${Uri.encode(info.tagName)}"
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (e: Exception) {
@@ -337,16 +359,27 @@ object UpdateChecker {
 
     private fun open(url: URL, direct: Boolean): Opened {
         if (direct) {
-            val response = DirectHttp.get(url, "LifeVPN/${BuildConfig.VERSION_NAME}", READ_TIMEOUT_MS)
+            val response = DirectHttp.get(url, "LifeVPN/${BuildConfig.VERSION_NAME}", READ_TIMEOUT_MS, releaseHosts)
             return Opened(response.code, response.contentLength, response.body) { response.close() }
         }
-        val connection = url.openConnection() as HttpURLConnection
-        connection.connectTimeout = CONNECT_TIMEOUT_MS
-        connection.readTimeout = READ_TIMEOUT_MS
-        connection.instanceFollowRedirects = true
-        val code = connection.responseCode
-        val input = if (code in 200..299) connection.inputStream else java.io.ByteArrayInputStream(ByteArray(0))
-        return Opened(code, connection.contentLengthLong, input) { connection.disconnect() }
+        var current = url
+        repeat(6) { step ->
+            if (current.protocol != "https" || current.host !in releaseHosts || current.port != -1 || current.userInfo != null) throw UpdateException("Untrusted release redirect")
+            val connection = current.openConnection() as HttpURLConnection
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
+            connection.instanceFollowRedirects = false
+            val code = try { connection.responseCode } catch (e: Exception) { connection.disconnect(); throw e }
+            if (code in setOf(301, 302, 303, 307, 308)) {
+                val location = connection.getHeaderField("Location"); connection.disconnect()
+                if (location == null || step == 5) throw UpdateException("Invalid release redirect")
+                current = URL(current, location)
+            } else {
+                val input = if (code in 200..299) connection.inputStream else java.io.ByteArrayInputStream(ByteArray(0))
+                return Opened(code, connection.contentLengthLong, input) { connection.disconnect() }
+            }
+        }
+        throw UpdateException("Too many release redirects")
     }
 
     /** Блокирующий вызов — звать только с Dispatchers.IO. Качает APK во
@@ -369,9 +402,14 @@ object UpdateChecker {
         }
 
         try {
-            verifyDownloadedApk(context, staging)
+            val digest = MessageDigest.getInstance("SHA-256")
+            staging.inputStream().use { input -> val buffer = ByteArray(65536); while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) } }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (info.sha256.isNotEmpty() && actual != info.sha256) throw UpdateException("APK release digest mismatch")
+            verifyDownloadedApk(context, staging, info.version)
         } catch (e: Exception) {
             staging.delete()
+            synchronized(rejectedAssets) { if (rejectedAssets.size >= 32) rejectedAssets.clear(); rejectedAssets.add(info.downloadUrl + "#" + info.sha256) }
             throw e
         }
         if (destination.exists()) destination.delete()
@@ -432,7 +470,7 @@ object UpdateChecker {
                 throw e
             }
 
-            if (total > 0 && readBytes < total) {
+            if ((total > 0 && readBytes != total) || (info.apkSizeBytes > 0 && readBytes != info.apkSizeBytes)) {
                 staging.delete()
                 throw UpdateException(L.t("Файл пришёл обрезанным.", "The file arrived truncated."), retryable = true)
             }
