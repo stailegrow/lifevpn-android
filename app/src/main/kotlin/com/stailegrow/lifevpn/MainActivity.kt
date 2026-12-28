@@ -46,6 +46,7 @@ import com.stailegrow.lifevpn.ui.LogsScreen
 import com.stailegrow.lifevpn.ui.SettingsScreen
 import com.stailegrow.lifevpn.ui.components.AddServerDialog
 import com.stailegrow.lifevpn.ui.components.AppBackground
+import com.stailegrow.lifevpn.ui.components.HolidayClock
 import com.stailegrow.lifevpn.ui.components.AppTab
 import com.stailegrow.lifevpn.ui.components.AppTopBar
 import com.stailegrow.lifevpn.ui.components.BottomNav
@@ -209,6 +210,7 @@ class MainActivity : ComponentActivity() {
 private fun AppRoot(onToggle: (ProxyConfig) -> Unit) {
     var tab by remember { mutableStateOf(AppTab.HOME) }
     var addDialogOpen by remember { mutableStateOf(false) }
+    val holidayClock = remember { mutableStateOf(HolidayClock()) }
 
     val state by ConnectionManager.state.collectAsState()
     val connected = state is ConnectionState.Connected
@@ -233,7 +235,7 @@ private fun AppRoot(onToggle: (ProxyConfig) -> Unit) {
     key(language) {
     CompositionLocalProvider(LocalOverscrollFactory provides null) {
         Box(modifier = Modifier.fillMaxSize()) {
-            AppBackground(animated = liveBackground, modifier = Modifier.fillMaxSize())
+            AppBackground(animated = liveBackground, modifier = Modifier.fillMaxSize(), holidayClock = holidayClock)
 
             Column(
                 modifier = Modifier
@@ -245,7 +247,7 @@ private fun AppRoot(onToggle: (ProxyConfig) -> Unit) {
 
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     when (tab) {
-                        AppTab.HOME -> HomeScreen(onToggle = onToggle, modifier = Modifier.fillMaxSize())
+                        AppTab.HOME -> HomeScreen(onToggle = onToggle, modifier = Modifier.fillMaxSize(), holidayClock = holidayClock)
                         AppTab.SERVERS -> ServersScreen(modifier = Modifier.fillMaxSize())
                         AppTab.STATS -> StatsScreen(modifier = Modifier.fillMaxSize())
                         AppTab.LOGS -> LogsScreen(modifier = Modifier.fillMaxSize())

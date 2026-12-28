@@ -1,6 +1,7 @@
 package com.stailegrow.lifevpn.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,6 +30,8 @@ import com.stailegrow.lifevpn.core.SettingsStore
 import com.stailegrow.lifevpn.model.ProxyConfig
 import com.stailegrow.lifevpn.ui.components.ConnectSlab
 import com.stailegrow.lifevpn.ui.components.HudCard
+import com.stailegrow.lifevpn.ui.components.HolidayClock
+import com.stailegrow.lifevpn.ui.components.HolidayTreeFreeSpace
 import com.stailegrow.lifevpn.ui.components.NoticeBanner
 import com.stailegrow.lifevpn.ui.components.NoticeTone
 import com.stailegrow.lifevpn.ui.components.ServersCard
@@ -43,7 +48,7 @@ import kotlinx.coroutines.launch
  * "Сервера", и в конце — спидтест (пока только интерфейс, см. SpeedCard).
  */
 @Composable
-fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier, holidayClock: State<HolidayClock>? = null) {
     LaunchedEffect(Unit) {
         ServerStore.prepareOnLaunch(measureLatency = SettingsStore.pingOnLaunch.value)
     }
@@ -67,8 +72,11 @@ fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier) {
     val slabServer = if (isActiveState) activeServer else servers.firstOrNull { it.id == selectedID }
     val manual = remember(servers) { servers.filter { it.subscriptionID == null } }
 
+    val listState = rememberLazyListState()
+    Box(modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
     ) {
@@ -169,5 +177,7 @@ fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+    HolidayTreeFreeSpace(listState, holidayClock, Modifier.matchParentSize())
     }
 }

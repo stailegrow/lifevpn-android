@@ -2,8 +2,11 @@ package com.stailegrow.lifevpn.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -28,10 +31,13 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
     LifeVpnPaletteTheme(palette) {
         Surface(color=palette.background, modifier=Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
-                AppBackground(animated=previewPhase != null, modifier=Modifier.fillMaxSize(), previewPhaseSeconds=previewPhase)
+                val holidayClock = remember { mutableStateOf(HolidayClock(previewPhase ?: 0.0, previewPhase != null)) }
+                AppBackground(animated=previewPhase != null, modifier=Modifier.fillMaxSize(), previewPhaseSeconds=previewPhase, holidayClock=holidayClock)
                 Column(Modifier.fillMaxSize().padding(horizontal=20.dp, vertical=14.dp)) {
                     AppTopBar(connected=state is ConnectionState.Connected, onAddClick={})
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(12.dp), contentPadding=PaddingValues(top=4.dp,bottom=24.dp)) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    val listState = rememberLazyListState()
+                    LazyColumn(Modifier.fillMaxSize(), state=listState, verticalArrangement=Arrangement.spacedBy(12.dp), contentPadding=PaddingValues(top=4.dp,bottom=24.dp)) {
                         if (settings) {
                             item { LanguageCard() }
                             item { ThemePickerCard(palette.id, {}) }
@@ -41,6 +47,8 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
                             item { SubscriptionCard(Subscription(id="sample-sub", name="Life VPN", url="https://example.invalid/sub", usedBytes=12L*1024*1024*1024,totalBytes=100L*1024*1024*1024), nodes.size,false,{},{},{}, emphasizedModule=true) }
                             item { ServersCard("Серверы", nodes, nodes[0].id,if(state is ConnectionState.Connected) nodes[0].id else null,state is ConnectionState.Connected,nodes.map{it.id}.toSet(),mapOf(nodes[0].id to 48,nodes[1].id to 81,nodes[2].id to 112),{},null,{},false, emphasizedModule=true) }
                         }
+                    }
+                    if (!settings) HolidayTreeFreeSpace(listState, holidayClock, Modifier.matchParentSize())
                     }
                     BottomNav(if(settings) AppTab.SETTINGS else AppTab.HOME,{})
                 }
@@ -82,3 +90,6 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
 @Composable private fun GlassSnow8Preview()=GlassFixture(Palette.holiday,previewPhase=8.0)
 @Preview(name="Snow 16s",widthDp=390,heightDp=860,showBackground=true)
 @Composable private fun GlassSnow16Preview()=GlassFixture(Palette.holiday,previewPhase=16.0)
+
+@Preview(name="Tree insufficient space",widthDp=320,heightDp=740,fontScale=1.3f,showBackground=true)
+@Composable private fun GlassTreeHiddenPreview()=GlassFixture(Palette.holiday,previewPhase=1.7)

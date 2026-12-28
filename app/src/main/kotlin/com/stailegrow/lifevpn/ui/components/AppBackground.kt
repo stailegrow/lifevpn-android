@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.lifecycle.Lifecycle
@@ -52,7 +54,7 @@ import kotlinx.coroutines.delay
  * движения и без переливания цвета.
  */
 @Composable
-fun AppBackground(animated: Boolean, modifier: Modifier = Modifier, previewPhaseSeconds: Double? = null) {
+fun AppBackground(animated: Boolean, modifier: Modifier = Modifier, previewPhaseSeconds: Double? = null, holidayClock: MutableState<HolidayClock>? = null) {
     val palette = LocalPalette.current
     val opaque = LocalOpaqueGlass.current
     val density = LocalDensity.current
@@ -103,6 +105,11 @@ fun AppBackground(animated: Boolean, modifier: Modifier = Modifier, previewPhase
 
     val previewPhase = if (preview) previewPhaseSeconds else null
     val phase = previewPhase ?: elapsedMs / 1000.0
+    // Share only the existing background clock. The tree reads this state
+    // inside its draw pass and never starts another animation timer.
+    if (palette.id == "holiday" && holidayClock != null) SideEffect {
+        holidayClock.value = HolidayClock(phase, active = !opaque && (running || previewPhase != null))
+    }
     Canvas(modifier = modifier.onSizeChanged { canvasSize = it }) {
         drawSoftBackground(
             palette = palette,
