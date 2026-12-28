@@ -21,11 +21,14 @@ class XrayConfigBuilderTest {
         assertEquals("proxy", outbound.getString("tag"))
         assertEquals("vless", outbound.getString("protocol"))
 
-        val user = outbound.getJSONObject("settings")
-            .getJSONArray("vnext").getJSONObject(0)
-            .getJSONArray("users").getJSONObject(0)
-        assertEquals(config.userID, user.getString("id"))
-        assertEquals("xtls-rprx-vision", user.getString("flow"))
+        val settings = outbound.getJSONObject("settings")
+        assertEquals(config.address, settings.getString("address"))
+        assertEquals(config.port, settings.getInt("port"))
+        assertEquals(config.userID, settings.getString("id"))
+        assertEquals("none", settings.getString("encryption"))
+        assertEquals("xtls-rprx-vision", settings.getString("flow"))
+        assertFalse(settings.has("vnext"))
+        assertFalse(settings.has("users"))
 
         val stream = outbound.getJSONObject("streamSettings")
         assertEquals("reality", stream.getString("security"))
@@ -38,10 +41,9 @@ class XrayConfigBuilderTest {
         val config = LinkParser.parse(link)
 
         val outbound = XrayConfigBuilder.outbound(config)
-        val user = outbound.getJSONObject("settings").getJSONArray("vnext").getJSONObject(0)
-            .getJSONArray("users").getJSONObject(0)
+        val settings = outbound.getJSONObject("settings")
 
-        assertFalse(user.has("flow"))
+        assertFalse(settings.has("flow"))
     }
 
     @Test
@@ -84,6 +86,7 @@ class XrayConfigBuilderTest {
         assertEquals(2, inbounds.length())
         assertEquals("socks", inbounds.getJSONObject(0).getString("protocol"))
         assertEquals(11080, inbounds.getJSONObject(0).getInt("port"))
+        assertEquals("127.0.0.1", inbounds.getJSONObject(0).getJSONObject("settings").getString("ip"))
         assertEquals("http", inbounds.getJSONObject(1).getString("protocol"))
         assertEquals(11081, inbounds.getJSONObject(1).getInt("port"))
     }

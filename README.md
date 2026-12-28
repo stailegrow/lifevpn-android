@@ -8,7 +8,7 @@
 <p align="center">
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/stailegrow/lifevpn-android?style=for-the-badge&label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=f97316" alt="Последняя версия"></a>
   <img src="https://img.shields.io/badge/Android-7.0%2B-1c1714?style=for-the-badge&logo=android&logoColor=white" alt="Android 7.0 и новее">
-  <img src="https://img.shields.io/badge/Xray--core-26.10-1c1714?style=for-the-badge" alt="Ядро Xray-core 26.10">
+  <img src="https://img.shields.io/badge/Xray--core-26.12.22-1c1714?style=for-the-badge" alt="Ядро Xray-core 26.12.22">
 </p>
 
 <p align="center">
@@ -31,6 +31,8 @@ DNS и выбор приложений Life VPN настраивает сам.
 стиле с macOS-версией Life VPN. Рядом — пастельные Небо, Мята, Лаванда,
 Персик и Роза, мягкая тёмная Ночь и честный чёрный AMOLED, где даже кнопка
 в покое чёрная. Живой фон переливается оттенками выбранной темы.
+
+Локальная версия 3.3.0 (versionCode 14), Xray-core 26.12.22. Сборка ядра фиксирует `XRAY_VERSION`, `XRAY_CORE_VERSION` и `LIBXRAY_COMMIT`; инструкции — `Scripts/build-libxray.sh`. Канал обновлений и оформление Life VPN не изменены.
 
 ## Что внутри
 

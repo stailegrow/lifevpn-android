@@ -134,6 +134,18 @@ object GeoAssets {
         }
     }
 
+    internal fun copyBounded(input: java.io.InputStream, output: java.io.OutputStream, limit: Long = 64L * 1024 * 1024) {
+        require(limit >= 0)
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) return
+            if (count > limit - total) throw FetchException(L.t("База превышает допустимый размер.", "Database exceeds the size limit."))
+            output.write(buffer, 0, count); total += count
+        }
+    }
+
     private fun fetch(address: String, destination: File, name: String) {
         val url = try {
             URL(address)
@@ -155,7 +167,11 @@ object GeoAssets {
             // поднимется.
             val staging = File(destination.parentFile, "${destination.name}.new")
             connection.inputStream.use { input ->
-                staging.outputStream().use { output -> input.copyTo(output) }
+                try {
+                    staging.outputStream().use { output ->
+                        copyBounded(input, output)
+                    }
+                } catch (error: Exception) { staging.delete(); throw error }
             }
 
             if (staging.length() < MINIMUM_SIZE) {
@@ -163,8 +179,10 @@ object GeoAssets {
                 throw FetchException(L.t("Файл $name пришёл обрезанным (${staging.length()} байт).", "File $name arrived truncated (${staging.length()} bytes)."))
             }
 
-            if (destination.exists()) destination.delete()
-            if (!staging.renameTo(destination)) {
+            try {
+                android.system.Os.rename(staging.absolutePath, destination.absolutePath)
+            } catch (error: Exception) {
+                staging.delete()
                 throw FetchException(L.t("Не удалось сохранить $name на диск.", "Could not save $name to disk."))
             }
         } finally {

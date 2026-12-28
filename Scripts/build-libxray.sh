@@ -2,7 +2,8 @@
 # Собирает нативную библиотеку ядра (libXray.aar, обёртка над Xray-core
 # через gomobile) и кладёт её в app/libs/.
 #
-# Для сборки нужен доступ к исходникам libXray и прокси Go-модулей.
+# Требует доступа к официальным Go-модулям, GitHub и установленного NDK.
+# Версии закреплены в XRAY_VERSION и LIBXRAY_COMMIT рядом с проектом.
 #
 # Зависимости: git, go (golang.org), python3 и Android NDK — его ставит
 # сама Android Studio: Settings → Languages & Frameworks → Android SDK →
@@ -11,9 +12,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="${ROOT}/app/libs"
-# Этот коммит libXray собирает Xray-core v26.11.9.
-LIBXRAY_REVISION="6e33510350d18a9b906495ff81ae9eb572144ddd"
-CACHE="${HOME}/Library/Caches/lifevpn/libxray-src"
+LIBXRAY_REF="$(tr -d '[:space:]' < "${ROOT}/LIBXRAY_COMMIT")"
+CACHE="${HOME}/Library/Caches/lifevpn/libxray-src-${LIBXRAY_REF}"
 
 log() { echo "$1" >&2; }
 
@@ -77,26 +77,35 @@ if [ -z "$(ls -d "${ANDROID_HOME}"/ndk/*/ 2>/dev/null)" ]; then
 fi
 log "Android SDK: ${ANDROID_HOME}"
 
-# "go install" кладёт gomobile/gobind в GOBIN (или GOPATH/bin, если GOBIN не
-# задан) — это не всегда есть в PATH голого Терминала (Android Studio его
-# туда не прописывает). Добавляем сами, иначе gomobile init падает с
-# "No such file or directory: gomobile", хотя сама установка прошла успешно.
-GOBIN_DIR="$(go env GOBIN)"
-[ -z "$GOBIN_DIR" ] && GOBIN_DIR="$(go env GOPATH)/bin"
-export PATH="${GOBIN_DIR}:${PATH}"
-
 mkdir -p "$CACHE" "$DEST"
-
-if [ ! -d "${CACHE}/.git" ]; then
-  git -C "$CACHE" init -q
+if [ -d "${CACHE}/.git" ]; then
+  [ "$(git -C "$CACHE" rev-parse HEAD)" = "$LIBXRAY_REF" ] || { log "Неверная ревизия в $CACHE"; exit 1; }
+  [ -z "$(git -C "$CACHE" status --porcelain --untracked-files=no)" ] || { log "Изменённые исходники в $CACHE"; exit 1; }
+else
+  git init "$CACHE" >&2
   git -C "$CACHE" remote add origin https://github.com/XTLS/libXray.git
+  git -C "$CACHE" fetch --depth 1 origin "$LIBXRAY_REF" >&2
+  git -C "$CACHE" checkout --detach FETCH_HEAD >&2
 fi
-git -C "$CACHE" fetch --depth 1 origin "$LIBXRAY_REVISION" >&2
-git -C "$CACHE" reset --hard FETCH_HEAD >&2
+
+export GOBIN="${CACHE}/.life-tools"
+mkdir -p "$GOBIN"
+export PATH="${GOBIN}:${PATH}"
 
 log "Ставлю инструменты сборки (gomobile) и компилирую под Android — это"
 log "тянет Go-модули и исходники Xray-core; первый раз может занять 10-20 минут."
-( cd "$CACHE" && python3 build/main.py android )
+( cd "$CACHE"
+  export LIBXRAY_GOMOBILE_VERSION="$(go list -m -f '{{.Version}}' golang.org/x/mobile)"
+  EXPECTED_CORE="$(tr -d '[:space:]' < "${ROOT}/XRAY_CORE_VERSION")"
+  ACTUAL_CORE="$(go list -m -f '{{.Version}}' github.com/xtls/xray-core)"
+  [ "$ACTUAL_CORE" = "$EXPECTED_CORE" ] || { log "libXray использует другое ядро: $ACTUAL_CORE"; exit 1; }
+  go install "golang.org/x/mobile/cmd/gomobile@${LIBXRAY_GOMOBILE_VERSION}"
+  go install "golang.org/x/mobile/cmd/gobind@${LIBXRAY_GOMOBILE_VERSION}"
+  gomobile init
+  gomobile bind -target android/arm64 -androidapi 21 -trimpath \
+    '-ldflags=-checklinkname=0 -s -w -buildid= -extldflags=-Wl,-z,max-page-size=16384' \
+    -o "${CACHE}/libXray.aar"
+)
 
 if [ ! -f "${CACHE}/libXray.aar" ]; then
   log "Сборка отработала без ошибки, но libXray.aar не появился — что-то сломалось выше."

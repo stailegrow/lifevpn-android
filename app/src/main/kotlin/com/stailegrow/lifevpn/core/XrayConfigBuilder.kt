@@ -97,7 +97,7 @@ object XrayConfigBuilder {
             .put("listen", "127.0.0.1")
             .put("port", options.socksPort)
             .put("protocol", "socks")
-            .put("settings", JSONObject().put("auth", "noauth").put("udp", true))
+            .put("settings", JSONObject().put("auth", "noauth").put("udp", true).put("ip", "127.0.0.1"))
             .put("sniffing", sniffing)
 
         val http = JSONObject()
@@ -344,20 +344,20 @@ object XrayConfigBuilder {
         probeTree(servers, basePort).toString(2)
 
     fun outbound(config: ProxyConfig): JSONObject {
-        val user = JSONObject().put("id", config.userID).put("encryption", config.encryption)
-        if (!config.flow.isNullOrEmpty() && config.transport == Transport.TCP) {
-            user.put("flow", config.flow)
-        }
-
-        val vnext = JSONObject()
+        // Xray 26.12.22 removed the legacy settings.vnext/users wrapper.
+        val settings = JSONObject()
             .put("address", config.address)
             .put("port", config.port)
-            .put("users", JSONArray().put(user))
+            .put("id", config.userID)
+            .put("encryption", config.encryption)
+        if (!config.flow.isNullOrEmpty() && config.transport == Transport.TCP) {
+            settings.put("flow", config.flow)
+        }
 
         return JSONObject()
             .put("tag", "proxy")
             .put("protocol", config.kind.rawValue)
-            .put("settings", JSONObject().put("vnext", JSONArray().put(vnext)))
+            .put("settings", settings)
             .put("streamSettings", streamSettings(config))
     }
 
