@@ -1,6 +1,8 @@
 package com.stailegrow.lifevpn.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -407,7 +409,7 @@ private fun ThemeCard(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ThemePickerCard(paletteId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun ThemePickerCard(paletteId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, testInteractions: Map<String, MutableInteractionSource>? = null) {
     val palette = LocalPalette.current
     HudCard(title = L.t("Тема", "Theme"), modifier = modifier) {
         Row(
@@ -416,16 +418,20 @@ internal fun ThemePickerCard(paletteId: String, onSelect: (String) -> Unit, modi
         ) {
             for (p in Palette.all) {
                 val isSelected = p.id == paletteId
+                // Feedback stays inside the circular color swatch; the label and
+                // existing selection ring never acquire a rectangular ripple.
+                val interactions = testInteractions?.get(p.id) ?: remember { MutableInteractionSource() }
+                val pressed by interactions.collectIsPressedAsState()
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.widthIn(min = 52.dp)
-                        .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(p.id) }),
+                        .selectable(selected = isSelected, interactionSource = interactions, indication = null, role = Role.RadioButton, onClick = { onSelect(p.id) }),
                 ) {
                     Box(
                         modifier = Modifier.size(40.dp)
                             .border(width = if (isSelected) 3.dp else 1.dp,
                                 color = if (isSelected) p.accentStart else palette.cardBorder, shape = CircleShape)
-                            .padding(4.dp).clip(CircleShape).background(p.accentStart),
+                            .padding(4.dp).clip(CircleShape).background(p.accentStart.copy(alpha = if (pressed) .78f else 1f)),
                     )
                     Text(
                         text = L.t(p.nameRU, p.nameEN), style = HudType.label(10.sp),

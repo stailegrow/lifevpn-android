@@ -680,3 +680,27 @@ private class RenderPressSource(held:Boolean,cancelled:Boolean=false):MutableInt
 
 @Preview(name="Full invariant motion 21",widthDp=390,heightDp=860,showBackground=true)
 @Composable private fun FullInvariantMotion21()=GlassFixture(Palette.holiday,settings=true,tab=AppTab.SETTINGS,navPosition=4.000000f,heroBottom=true,previewPhase=8.0,navGeometry=NavGeometry.INVARIANT)
+
+/** Production theme row with deterministic real PressInteraction events. */
+@Composable private fun ThemePressFixture(palette:Palette,press:String="",held:Boolean=false,cancel:Boolean=false) {
+    LifeVpnPaletteTheme(palette) {
+        Surface(color=palette.background,modifier=Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().padding(12.dp)) {
+                val events=remember(press,held,cancel) { if(press.isEmpty()) emptyMap() else mapOf(press to RenderPressSource(held,cancel)) }
+                ThemePickerCard(palette.id,{},testInteractions=events)
+            }
+        }
+    }
+}
+@Preview(name="Theme rest",widthDp=390,heightDp=150,showBackground=true)
+@Composable private fun PressThemeRest()=ThemePressFixture(Palette.holiday)
+@Preview(name="Theme selected held",widthDp=390,heightDp=150,showBackground=true)
+@Composable private fun PressThemeSelected()=ThemePressFixture(Palette.holiday,"holiday",true)
+@Preview(name="Theme unselected held",widthDp=390,heightDp=150,showBackground=true)
+@Composable private fun PressThemeUnselected()=ThemePressFixture(Palette.holiday,"life",true)
+@Preview(name="Theme released",widthDp=390,heightDp=150,showBackground=true)
+@Composable private fun PressThemeRelease()=ThemePressFixture(Palette.holiday,"life")
+@Preview(name="Theme cancelled",widthDp=390,heightDp=150,showBackground=true)
+@Composable private fun PressThemeCancel()=ThemePressFixture(Palette.holiday,"life",false,true)
+@Preview(name="Theme peach narrow held",widthDp=320,heightDp=150,fontScale=1.3f,showBackground=true)
+@Composable private fun PressThemePeachNarrow()=ThemePressFixture(Palette.peach,"life",true)
