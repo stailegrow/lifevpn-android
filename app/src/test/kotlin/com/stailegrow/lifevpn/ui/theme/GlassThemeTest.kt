@@ -43,4 +43,16 @@ class GlassThemeTest {
             }
         }
     }
+    @Test fun darkerLightPalettesKeepSmallForegroundTextLegible() {
+        for (p in listOf(Palette.peach, Palette.rose)) {
+            for (background in listOf(p.background,p.blob1,p.blob2,p.blob3)) {
+                val surface=p.glassFill().compositeOver(background)
+                for (foreground in listOf(p.textPrimary,p.textSecondary,p.accent,p.goodText,p.warnText,p.badText)) {
+                    val a=foreground.luminance(); val b=surface.luminance()
+                    assertTrue("${p.id} foreground $foreground on $surface", (maxOf(a,b)+.05f)/(minOf(a,b)+.05f)>=4.5f)
+                }
+            }
+        }
+    }
+
 }

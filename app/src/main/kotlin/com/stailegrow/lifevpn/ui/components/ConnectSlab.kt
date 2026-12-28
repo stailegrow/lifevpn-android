@@ -161,9 +161,9 @@ private fun ConnectionDetails(
             }
             StatPill(label = L.t("пинг", "ping")) {
                 val pingColor = pingMs?.let { when (PingQuality.of(it)) {
-                    PingQuality.GOOD -> palette.good
-                    PingQuality.FAIR -> palette.warn
-                    PingQuality.POOR -> palette.bad
+                    PingQuality.GOOD -> palette.goodText
+                    PingQuality.FAIR -> palette.warnText
+                    PingQuality.POOR -> palette.badText
                 } } ?: palette.textSecondary
                 val pingText = if (pingMs != null) "$pingMs ${L.t("мс", "ms")}" else if (pingMeasured) L.t("Н/Д", "N/A") else "—"
                 Text(pingText, style = HudType.code(13.sp), color = pingColor, maxLines = 1)

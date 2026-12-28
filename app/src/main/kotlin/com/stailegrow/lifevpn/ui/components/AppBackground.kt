@@ -196,7 +196,7 @@ private fun DrawScope.drawSoftBackground(
         // Preserve the original background at elevated system contrast.
         palette.id == "life" -> if (opaque) 0.42f else 0.70f
         palette.isDark -> if (opaque) 0.5f else 0.76f
-        else -> if (opaque) 0.68f else 0.92f
+        else -> if (opaque) 0.53f else 0.68f
     }
     val minDim = min(size.width, size.height)
 

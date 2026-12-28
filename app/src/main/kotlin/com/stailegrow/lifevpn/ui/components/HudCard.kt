@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -71,13 +70,9 @@ fun HudCard(
             val width = 0.8.dp.toPx()
             val radius = (minOf(20.dp.toPx(), size.width / 2f, size.height / 2f) - inset).coerceAtLeast(0f)
             val innerBrush = Brush.verticalGradient(0f to innerTop, .50f to innerMiddle, 1f to innerBottom)
-            val lighting = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = if (palette.isDark) 0.045f else 0.11f),
-                .36f to Color.Transparent, .67f to Color.Transparent,
-                1f to Color.Black.copy(alpha = if (palette.isDark) 0.07f else 0.045f),
-            )
             onDrawWithContent {
-                drawRect(lighting)
+                // The interior is a single glass tint, never a second lighting
+                // layer. Depth comes only from edge strokes and exterior shadow.
                 drawContent()
                 if (size.width > inset * 2 && size.height > inset * 2) drawRoundRect(
                     brush = innerBrush,
@@ -92,9 +87,7 @@ fun HudCard(
 
     Column(
         modifier = modifier
-            .then(if (opaque || !emphasizedModule) Modifier else Modifier.shadow(9.dp, shape = shape, clip = false,
-                ambientColor = Color.Black.copy(alpha = if (palette.isDark) 0.29f else 0.13f),
-                spotColor = Color.Black.copy(alpha = if (palette.isDark) 0.29f else 0.13f)))
+            .then(if (opaque || !emphasizedModule) Modifier else Modifier.glassOuterShadow(20.dp, 9.dp, if (palette.isDark) .29f else .20f))
             .clip(shape)
             .background(backgroundColor)
             .then(decoration)

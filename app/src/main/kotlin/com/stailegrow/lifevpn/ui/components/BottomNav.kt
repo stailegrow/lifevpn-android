@@ -187,6 +187,9 @@ fun BottomNav(selected: AppTab, onSelect: (AppTab) -> Unit, modifier: Modifier =
 internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, position: Float, modifier: Modifier = Modifier, testInteractions: Map<AppTab, MutableInteractionSource>? = null, geometry:NavGeometry=NavGeometry.STANDARD) {
     val palette = LocalPalette.current
     val opaque = LocalOpaqueGlass.current
+    // Keep the approved light-theme decorative neon, independent of the
+    // higher-contrast foreground accent used by the rest of the interface.
+    val neonAccent = if (palette.isDark) palette.accent else palette.accentStart
     val tabs = AppTab.entries
     val effectivePosition = if (opaque) selected.ordinal.toFloat() else position.coerceIn(0f, tabs.lastIndex.toFloat())
     BoxWithConstraints(modifier.fillMaxWidth().height(NAV_HEIGHT_DP.dp)) {
@@ -252,17 +255,17 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
             )))
             if (!opaque) clipPath(contour) {
                 val glowCenter = Offset(center, (28f*NAV_SCALE).dp.toPx())
-                drawCircle(brush = Brush.radialGradient(listOf(palette.accent.copy(alpha = .36f), palette.accent.copy(alpha = .10f), Color.Transparent), center = glowCenter, radius = (38f*NAV_SCALE).dp.toPx()), radius = (38f*NAV_SCALE).dp.toPx(), center = glowCenter)
+                drawCircle(brush = Brush.radialGradient(listOf(neonAccent.copy(alpha = .36f), neonAccent.copy(alpha = .10f), Color.Transparent), center = glowCenter, radius = (38f*NAV_SCALE).dp.toPx()), radius = (38f*NAV_SCALE).dp.toPx(), center = glowCenter)
             }
             drawPath(contour, color = palette.glassEdge, style = Stroke(edge))
             // Closed contour eliminates terminal caps. The illuminated upper
             // edge fades smoothly into the existing lower capsule contour.
-            val neon = lerp(palette.accent, Color.White, if (palette.isDark) .43f else .10f)
+            val neon = lerp(neonAccent, Color.White, if (palette.isDark) .43f else .10f)
             val strokeJoin = androidx.compose.ui.graphics.StrokeJoin.Round
             fun lightBrush(color:Color)=Brush.verticalGradient(0f to color, .48f to color, .72f to color.copy(alpha=0f), 1f to Color.Transparent)
             if (!opaque) {
-                drawPath(contour, brush=lightBrush(palette.accent.copy(alpha = .17f)), style = Stroke((7f*NAV_SCALE).dp.toPx(), join = strokeJoin))
-                drawPath(contour, brush=lightBrush(palette.accent.copy(alpha = .36f)), style = Stroke((3.2f*NAV_SCALE).dp.toPx(), join = strokeJoin))
+                drawPath(contour, brush=lightBrush(neonAccent.copy(alpha = .17f)), style = Stroke((7f*NAV_SCALE).dp.toPx(), join = strokeJoin))
+                drawPath(contour, brush=lightBrush(neonAccent.copy(alpha = .36f)), style = Stroke((3.2f*NAV_SCALE).dp.toPx(), join = strokeJoin))
             }
             drawPath(contour, brush=lightBrush(if (opaque) palette.textPrimary else neon), style = Stroke((1.45f*NAV_SCALE).dp.toPx(), join = strokeJoin))
         }

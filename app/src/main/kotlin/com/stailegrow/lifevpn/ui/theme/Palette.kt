@@ -44,6 +44,11 @@ data class Palette(
 ) {
     val name: String get() = nameRU
     val accent: Color get() = accentText ?: accentStart
+    // Preserve bright decorative/status fills but use appropriate foregrounds
+    // for the small status captions in the darker light palettes.
+    val goodText: Color get() = if (isDark) good else Color(0xFF15593D)
+    val warnText: Color get() = if (isDark) warn else Color(0xFF73460F)
+    val badText: Color get() = if (isDark) bad else Color(0xFF8A2842)
 
     /** Absolute alpha (not a modifier on the whole subtree); RGB/gradients stay untouched. */
     fun glassFill(solid: Boolean = false): Color = card.copy(alpha = if (solid) 1f else if (isDark) 0.20f else 0.16f)
@@ -52,21 +57,23 @@ data class Palette(
     companion object {
         val peach = Palette(
             id = "peach", nameRU = "Персик", nameEN = "Peach",
-            background = Color(0xFFFDF5EC), card = Color(0xB3FFFFFF), cardBorder = Color(0x80FFFFFF),
+            background = Color(0xFFEAD5C2), card = Color(0xB3FFFFFF), cardBorder = Color(0x80FFFFFF),
             accentStart = Color(0xFFF0B583), accentEnd = Color(0xFFF6CDA3), idleRing = Color(0x3352453C),
-            textPrimary = Color(0xFF564A3E), textSecondary = Color(0xFFA69A8C),
+            textPrimary = Color(0xFF564A3E), textSecondary = Color(0xFF5C4C41),
             good = Color(0xFF8FD9BE), warn = Color(0xFFF3C696), bad = Color(0xFFF3A3AE),
-            blob1 = Color(0xFFFAE2C8), blob2 = Color(0xFFF8D9D2), blob3 = Color(0xFFF7EEC4),
+            blob1 = Color(0xFFE3C4A5), blob2 = Color(0xFFE5B9B0), blob3 = Color(0xFFE7D6AB),
+            accentText = Color(0xFF863C13),
         )
 
         /** Розовая тема остаётся в списке выбора, но не служит темой по умолчанию. */
         val rose = Palette(
             id = "rose", nameRU = "Роза", nameEN = "Rose",
-            background = Color(0xFFFDF0F5), card = Color(0xB3FFFFFF), cardBorder = Color(0x80FFFFFF),
+            background = Color(0xFFEBD1DF), card = Color(0xB3FFFFFF), cardBorder = Color(0x80FFFFFF),
             accentStart = Color(0xFFEEA6C1), accentEnd = Color(0xFFF3BFD4), idleRing = Color(0x3352414A),
-            textPrimary = Color(0xFF564650), textSecondary = Color(0xFFA6919C),
+            textPrimary = Color(0xFF564650), textSecondary = Color(0xFF5B4654),
             good = Color(0xFF8FD9BE), warn = Color(0xFFF3C696), bad = Color(0xFFF3A3AE),
-            blob1 = Color(0xFFF9DCE9), blob2 = Color(0xFFF6D9DE), blob3 = Color(0xFFF7E9C4),
+            blob1 = Color(0xFFE5BCD2), blob2 = Color(0xFFE2B8C2), blob3 = Color(0xFFE8D1AC),
+            accentText = Color(0xFF843456),
         )
 
         /** «Life night» — настоящий чёрный фон под AMOLED-экраны (экономия

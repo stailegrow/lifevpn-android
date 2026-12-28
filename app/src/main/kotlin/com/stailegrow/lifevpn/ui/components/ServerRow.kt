@@ -35,6 +35,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -145,9 +151,9 @@ fun PingBadge(measured: Boolean, pingMs: Int?, modifier: Modifier = Modifier) {
     } else {
         val quality = PingQuality.of(pingMs)
         color = when (quality) {
-            PingQuality.GOOD -> palette.good
-            PingQuality.FAIR -> palette.warn
-            PingQuality.POOR -> palette.bad
+            PingQuality.GOOD -> palette.goodText
+            PingQuality.FAIR -> palette.warnText
+            PingQuality.POOR -> palette.badText
         }
         activeBars = when (quality) {
             PingQuality.GOOD -> 3
@@ -247,26 +253,32 @@ fun ServerRow(
     val shape = cutRect(18.dp)
     val title = remember(config.displayName) { extractTitle(config.displayName) }
 
-    // Раньше выбранную строку было видно только по чуть более светлой
-    // заливке (palette.card поверх прозрачного) — на некоторых темах эта
-    // разница слишком тонкая, и "какой сервер вообще выбран" не читалось
-    // с одного взгляда (то, что выбрано под кнопкой подключения, конечно,
-    // видно, но в самом списке — нет). Добавлена очень блеклая обводка
-    // акцентным цветом темы поверх заливки — сама по себе едва заметна,
-    // но вместе с заливкой уверенно выделяет строку. Только на выбранной
-    // строке (isSelected) — на остальных модификатор no-op.
+    val opaque = LocalOpaqueGlass.current
+    // Only the chosen location is raised. A concentric accent outline and
+    // exterior shadow give it dimension without a second interior highlight.
     val selectionBorder = if (isSelected) {
-        Modifier.border(width = 1.dp, color = palette.accent.copy(alpha = 0.35f), shape = shape)
-    } else {
-        Modifier
-    }
+        if (opaque) Modifier.border(2.dp, palette.accent, shape)
+        else Modifier.border(1.7.dp, palette.accent.copy(alpha = if (palette.isDark) .80f else .90f), shape)
+            .drawWithCache {
+                val inset = 3.2.dp.toPx()
+                val radius = (minOf(18.dp.toPx(),size.width/2f,size.height/2f)-inset).coerceAtLeast(0f)
+                val edge = Brush.verticalGradient(0f to Color.White.copy(alpha = if (palette.isDark) .32f else .84f),
+                    .5f to palette.accent.copy(alpha = .14f), 1f to Color.Black.copy(alpha = if (palette.isDark) .26f else .20f))
+                onDrawWithContent {
+                    drawContent()
+                    if (size.width>inset*2 && size.height>inset*2) drawRoundRect(brush=edge,topLeft=Offset(inset,inset),
+                        size=Size(size.width-2*inset,size.height-2*inset),cornerRadius=CornerRadius(radius),style=Stroke(.8.dp.toPx()))
+                }
+            }
+    } else Modifier
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
+            .then(if (isSelected && !opaque) Modifier.glassOuterShadow(18.dp,6.dp,if(palette.isDark) .38f else .28f) else Modifier)
             .clip(shape)
-            .background(if (isSelected) palette.glassFill(LocalOpaqueGlass.current) else Color.Transparent)
+            .background(if (isSelected) palette.glassFill(opaque) else Color.Transparent)
             .then(selectionBorder)
             .clickable(onClick = onSelect)
             .padding(horizontal = 10.dp, vertical = 8.dp),
