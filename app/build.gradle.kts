@@ -82,6 +82,9 @@ android {
     // AAR с собранным Go-рантаймом (libXray.aar) обычно тащит с собой
     // META-INF-файлы (лицензии и т.п.), которые конфликтуют с такими же
     // из других зависимостей — без этого сборка падает на дубликатах.
+    // Memory-map the offline range index in place instead of inflating it on the UI thread.
+    androidResources { noCompress += "bin" }
+
     packaging {
         resources {
             excludes += setOf(

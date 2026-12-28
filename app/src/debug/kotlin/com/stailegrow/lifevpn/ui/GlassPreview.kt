@@ -1,0 +1,77 @@
+package com.stailegrow.lifevpn.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.stailegrow.lifevpn.core.ConnectionState
+import com.stailegrow.lifevpn.model.ProxyConfig
+import com.stailegrow.lifevpn.model.Security
+import com.stailegrow.lifevpn.model.Subscription
+import com.stailegrow.lifevpn.model.Transport
+import com.stailegrow.lifevpn.ui.components.*
+import com.stailegrow.lifevpn.ui.theme.LifeVpnPaletteTheme
+import com.stailegrow.lifevpn.ui.theme.Palette
+
+/** Debug-only Compose host preview, with real UI components and synthetic nodes.
+ * No stores, credentials, actual subscriptions, network, activity or VPN. */
+@Composable
+private fun GlassFixture(palette: Palette, settings: Boolean = false, state: ConnectionState = ConnectionState.Connected) {
+    val nodes = listOf(
+        ProxyConfig(id="sample-1", name="🇩🇪 Frankfurt", address="frankfurt.example.invalid", security=Security.REALITY),
+        ProxyConfig(id="sample-2", name="🇳🇱 Amsterdam", address="amsterdam.example.invalid", security=Security.TLS, transport=Transport.XHTTP),
+        ProxyConfig(id="sample-3", name="🇫🇮 Helsinki", address="helsinki.example.invalid", security=Security.REALITY),
+    )
+    LifeVpnPaletteTheme(palette) {
+        Surface(color=palette.background, modifier=Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                AppBackground(animated=false, modifier=Modifier.fillMaxSize())
+                Column(Modifier.fillMaxSize().padding(horizontal=20.dp, vertical=14.dp)) {
+                    AppTopBar(connected=state is ConnectionState.Connected, onAddClick={})
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(12.dp), contentPadding=PaddingValues(top=4.dp,bottom=24.dp)) {
+                        if (settings) {
+                            item { LanguageCard() }
+                            item { ThemePickerCard(palette.id, {}) }
+                            item { BehaviorCard() }
+                        } else {
+                            item { ConnectSlab(state, nodes[0].displayName, if (state is ConnectionState.Connected) "192.0.2.1" else null, if (state is ConnectionState.Connected) System.currentTimeMillis()-112000L else null, {}, protocol="VLESS · REALITY", pingMs=48, pingMeasured=true) }
+                            item { SubscriptionCard(Subscription(id="sample-sub", name="Life VPN", url="https://example.invalid/sub", usedBytes=12L*1024*1024*1024,totalBytes=100L*1024*1024*1024), nodes.size,false,{},{},{}, emphasizedModule=true) }
+                            item { ServersCard("Серверы", nodes, nodes[0].id,if(state is ConnectionState.Connected) nodes[0].id else null,state is ConnectionState.Connected,nodes.map{it.id}.toSet(),mapOf(nodes[0].id to 48,nodes[1].id to 81,nodes[2].id to 112),{},null,{},false, emphasizedModule=true) }
+                        }
+                    }
+                    BottomNav(if(settings) AppTab.SETTINGS else AppTab.HOME,{})
+                }
+            }
+        }
+    }
+}
+
+@Preview(name="Life",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassLifePreview()=GlassFixture(Palette.life)
+@Preview(name="Life night",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassNightPreview()=GlassFixture(Palette.amoled)
+@Preview(name="Peach",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassPeachPreview()=GlassFixture(Palette.peach)
+@Preview(name="Rose",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassRosePreview()=GlassFixture(Palette.rose)
+@Preview(name="Settings modules",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassSettingsPreview()=GlassFixture(Palette.life,settings=true)
+@Preview(name="Narrow settings large text",widthDp=320,heightDp=740,fontScale=1.3f,showBackground=true)
+@Composable private fun GlassNarrowSettingsPreview()=GlassFixture(Palette.peach,settings=true)
+
+@Preview(name="Disconnected",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassDisconnectedPreview()=GlassFixture(Palette.life,state=ConnectionState.Disconnected)
+@Preview(name="Narrow connected large text",widthDp=320,heightDp=800,fontScale=1.3f,showBackground=true)
+@Composable private fun GlassNarrowConnectedPreview()=GlassFixture(Palette.life,state=ConnectionState.Connected)
+@Preview(name="Narrow disconnected large text",widthDp=320,heightDp=800,fontScale=1.3f,showBackground=true)
+@Composable private fun GlassNarrowDisconnectedPreview()=GlassFixture(Palette.life,state=ConnectionState.Disconnected)
+
+@Preview(name="New Year connected",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassHolidayPreview()=GlassFixture(Palette.holiday)
+@Preview(name="New Year disconnected",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassHolidayDisconnectedPreview()=GlassFixture(Palette.holiday,state=ConnectionState.Disconnected)
+@Preview(name="New Year selector",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun GlassHolidaySettingsPreview()=GlassFixture(Palette.holiday,settings=true)

@@ -6,8 +6,7 @@ import androidx.compose.ui.graphics.Color
 /**
  * Палитра приложения — Life VPN 2.0. Та же роль-ориентированная модель,
  * что и в 1.0 (см. Theme.kt / LocalPalette), только сами цвета теперь
- * те же десять тем, что в macOS-версии: пять тёмных (Life night, основная
- * Life в цветах Life Panel, Аметист, Лагуна, Янтарь) и пять светлых. Экраны по-прежнему не знают конкретных
+ * четыре сохранённые темы Life, Life night, Персик и Роза. Экраны по-прежнему не знают конкретных
  * цветов, только роли — смена темы ничего не требует от разметки.
  */
 data class Palette(
@@ -39,44 +38,18 @@ data class Palette(
      *  в Theme.kt (darkColorScheme vs lightColorScheme) для ролей, которые
      *  палитра явно не переопределяет. */
     val isDark: Boolean = false,
+    val accentText: Color? = null,
+    val connectedAccentEnd: Color? = null,
+    val onAccent: Color? = null,
 ) {
     val name: String get() = nameRU
-    val accent: Color get() = accentStart
+    val accent: Color get() = accentText ?: accentStart
+
+    /** Absolute alpha (not a modifier on the whole subtree); RGB/gradients stay untouched. */
+    fun glassFill(solid: Boolean = false): Color = card.copy(alpha = if (solid) 1f else if (isDark) 0.20f else 0.16f)
+    val glassEdge: Color get() = Color.White.copy(alpha = if (isDark) 0.15f else 0.70f)
 
     companion object {
-        /**
-         * По умолчанию — нейтральная светлая тема, не «для мальчиков» и не
-         * «для девочек». Цвета приглушённые (низкая насыщенность), а не
-         * яркие/неоновые — просили именно "нежные", а не повторение старой
-         * HUD-гаммы.
-         */
-        val sky = Palette(
-            id = "sky", nameRU = "Небо", nameEN = "Sky",
-            background = Color(0xFFF2F7FD), card = Color(0xB3FFFFFF), cardBorder = Color(0x80FFFFFF),
-            accentStart = Color(0xFF9AC7EC), accentEnd = Color(0xFFB7CBF2), idleRing = Color(0x33414352),
-            textPrimary = Color(0xFF43485A), textSecondary = Color(0xFF8F93A6),
-            good = Color(0xFF8FD9BE), warn = Color(0xFFF3C696), bad = Color(0xFFF3A3AE),
-            blob1 = Color(0xFFD7E8FA), blob2 = Color(0xFFDEE3FB), blob3 = Color(0xFFDBF3E6),
-        )
-
-        val mint = Palette(
-            id = "mint", nameRU = "Мята", nameEN = "Mint",
-            background = Color(0xFFEFFAF4), card = Color(0xB3FFFFFF), cardBorder = Color(0x80FFFFFF),
-            accentStart = Color(0xFF8FD8BE), accentEnd = Color(0xFFAEE7CE), idleRing = Color(0x332F4740),
-            textPrimary = Color(0xFF3A4A44), textSecondary = Color(0xFF8B9C94),
-            good = Color(0xFF8FD9BE), warn = Color(0xFFF3C696), bad = Color(0xFFF3A3AE),
-            blob1 = Color(0xFFD6F1E2), blob2 = Color(0xFFCFEBE0), blob3 = Color(0xFFD9EEF8),
-        )
-
-        val lavender = Palette(
-            id = "lavender", nameRU = "Лаванда", nameEN = "Lavender",
-            background = Color(0xFFF5F1FC), card = Color(0xB3FFFFFF), cardBorder = Color(0x80FFFFFF),
-            accentStart = Color(0xFFBFA8EE), accentEnd = Color(0xFFD1C2F3), idleRing = Color(0x33413C52),
-            textPrimary = Color(0xFF48435A), textSecondary = Color(0xFF938EA6),
-            good = Color(0xFF8FD9BE), warn = Color(0xFFF3C696), bad = Color(0xFFF3A3AE),
-            blob1 = Color(0xFFE6DEFB), blob2 = Color(0xFFEEE1FA), blob3 = Color(0xFFDDE7FB),
-        )
-
         val peach = Palette(
             id = "peach", nameRU = "Персик", nameEN = "Peach",
             background = Color(0xFFFDF5EC), card = Color(0xB3FFFFFF), cardBorder = Color(0x80FFFFFF),
@@ -123,41 +96,21 @@ data class Palette(
             isDark = true,
         )
 
-        val amethyst = Palette(
-            id = "amethyst", nameRU = "Аметист", nameEN = "Amethyst",
-            background = Color(0xFF09080F), card = Color(0xFF1A1824), cardBorder = Color(0x1AFFFFFF),
-            accentStart = Color(0xFF7C5CFF), accentEnd = Color(0xFFA48BFF), idleRing = Color(0x33FFFFFF),
-            textPrimary = Color(0xFFF4F4F7), textSecondary = Color(0xFF8E8E9C),
-            good = Color(0xFF4ADE9A), warn = Color(0xFFF5B451), bad = Color(0xFFFF6B6B),
-            blob1 = Color(0xFF2A1A5E), blob2 = Color(0xFF5A1230), blob3 = Color(0xFF10283F),
-            isDark = true,
+        /** Seasonal palette, without changing any geometry or replacing the Life orb. */
+        val holiday = Palette(
+            id = "holiday", nameRU = "Новый год", nameEN = "New Year",
+            background = Color(0xFF0B2D2E), card = Color(0xFF1B4132), cardBorder = Color(0x26FFFFFF),
+            accentStart = Color(0xFFC62820), accentEnd = Color(0xFFD63220), idleRing = Color(0x33FFFFFF),
+            textPrimary = Color(0xFFFBF1DF), textSecondary = Color(0xFFC2D3C7),
+            good = Color(0xFF78E0B0), warn = Color(0xFFF4D591), bad = Color(0xFFFF8796),
+            blob1 = Color(0xFF2D7654), blob2 = Color(0xFF653025), blob3 = Color(0xFFB38F5C),
+            isDark = true, accentText = Color(0xFFFF6A60), connectedAccentEnd = Color(0xFF46B77C), onAccent = Color.White,
         )
 
-        val lagoon = Palette(
-            id = "lagoon", nameRU = "Лагуна", nameEN = "Lagoon",
-            background = Color(0xFF060B0D), card = Color(0xFF141C20), cardBorder = Color(0x1AFFFFFF),
-            accentStart = Color(0xFF14B8A6), accentEnd = Color(0xFF3DDCC8), idleRing = Color(0x33FFFFFF),
-            textPrimary = Color(0xFFF2F6F7), textSecondary = Color(0xFF8A979C),
-            good = Color(0xFF4ADE9A), warn = Color(0xFFF5B451), bad = Color(0xFFFF6B6B),
-            blob1 = Color(0xFF0E3B3A), blob2 = Color(0xFF1D1554), blob3 = Color(0xFF10283F),
-            isDark = true,
-        )
+        /** Existing saved IDs stay unchanged; seasonal is opt-in. */
+        val all: List<Palette> = listOf(life, amoled, peach, rose, holiday)
 
-        val amber = Palette(
-            id = "amber", nameRU = "Янтарь", nameEN = "Amber",
-            background = Color(0xFF0B0906), card = Color(0xFF1E1A14), cardBorder = Color(0x1AFFFFFF),
-            accentStart = Color(0xFFF59E0B), accentEnd = Color(0xFFFFC14D), idleRing = Color(0x33FFFFFF),
-            textPrimary = Color(0xFFF7F5F2), textSecondary = Color(0xFF9C9488),
-            good = Color(0xFF4ADE9A), warn = Color(0xFFF5B451), bad = Color(0xFFFF6B6B),
-            blob1 = Color(0xFF4A2C08), blob2 = Color(0xFF5A1230), blob3 = Color(0xFF10283F),
-            isDark = true,
-        )
-
-        /** Тот же набор и порядок, что в macOS-версии: сначала пять тёмных,
-         *  затем пять светлых — в Настройках это ровно два ряда. */
-        val all: List<Palette> = listOf(amoled, life, amethyst, lagoon, amber, sky, mint, lavender, peach, rose)
-
-        fun named(id: String): Palette = all.firstOrNull { it.id == id } ?: life
+        fun named(id: String): Palette = all.firstOrNull { it.id == com.stailegrow.lifevpn.core.ThemeStore.normalize(id) } ?: life
     }
 }
 

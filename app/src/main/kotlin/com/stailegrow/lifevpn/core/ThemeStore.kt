@@ -28,21 +28,27 @@ object ThemeStore {
         if (prefs != null) return
         val store = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = store
-        // С версии 3.0 основная тема — «Life»: при первом запуске новой
-        // версии переключаемся на неё один раз, дальше выбор пользователя
-        // не трогаем.
-        if (!store.getBoolean(KEY_LIFE_APPLIED, false)) {
-            store.edit().putString(KEY_PALETTE_ID, DEFAULT_PALETTE_ID).putBoolean(KEY_LIFE_APPLIED, true).apply()
+        // A saved choice wins over the previous one-time default migration.
+        val saved = store.getString(KEY_PALETTE_ID, null)
+        val id = normalize(saved)
+        if (saved != id || !store.getBoolean(KEY_LIFE_APPLIED, false)) {
+            store.edit().putString(KEY_PALETTE_ID, id).putBoolean(KEY_LIFE_APPLIED, true).apply()
         }
-        // Темы «Ночь» больше нет — её выбор переходит в «Life night».
-        val saved = store.getString(KEY_PALETTE_ID, DEFAULT_PALETTE_ID) ?: DEFAULT_PALETTE_ID
-        val id = if (saved == "night") "amoled" else saved
-        if (id != saved) store.edit().putString(KEY_PALETTE_ID, id).apply()
         _paletteId.value = id
     }
 
+    internal fun normalize(id: String?): String = when (id) {
+        "life", "panel", "amber" -> "life"
+        "amoled", "night", "amethyst", "lagoon" -> "amoled"
+        "peach", "sky", "mint", "lavender" -> "peach"
+        "rose" -> "rose"
+        "holiday" -> "holiday"
+        else -> DEFAULT_PALETTE_ID
+    }
+
     fun select(id: String) {
-        _paletteId.value = id
-        prefs?.edit()?.putString(KEY_PALETTE_ID, id)?.apply()
+        val normalized = normalize(id)
+        _paletteId.value = normalized
+        prefs?.edit()?.putString(KEY_PALETTE_ID, normalized)?.apply()
     }
 }

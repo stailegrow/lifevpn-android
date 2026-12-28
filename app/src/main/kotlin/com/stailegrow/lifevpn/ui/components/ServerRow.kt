@@ -1,5 +1,7 @@
 package com.stailegrow.lifevpn.ui.components
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +22,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,12 +39,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stailegrow.lifevpn.core.L
+import com.stailegrow.lifevpn.core.CountryResolver
+import com.stailegrow.lifevpn.core.CountryLabels
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.stailegrow.lifevpn.core.PingQuality
 import com.stailegrow.lifevpn.model.ProxyConfig
 import com.stailegrow.lifevpn.model.Security
 import com.stailegrow.lifevpn.model.Subscription
 import com.stailegrow.lifevpn.ui.theme.HudType
 import com.stailegrow.lifevpn.ui.theme.LocalPalette
+import com.stailegrow.lifevpn.ui.theme.LocalOpaqueGlass
 import com.stailegrow.lifevpn.ui.theme.cutRect
 
 /**
@@ -41,18 +58,6 @@ import com.stailegrow.lifevpn.ui.theme.cutRect
  * "🇳🇱 Netherlands #1": ведущие символы, которые не буква и не цифра,
  * считаются флагом, всё остальное — заголовком.
  */
-fun extractFlag(displayName: String): String {
-    val sb = StringBuilder()
-    for (ch in displayName) {
-        if (ch.isLetterOrDigit()) break
-        if (ch.isWhitespace()) {
-            if (sb.isEmpty()) continue else break
-        }
-        sb.append(ch)
-    }
-    return sb.toString()
-}
-
 fun extractTitle(displayName: String): String {
     val stripped = displayName.dropWhile { !it.isLetterOrDigit() }.trim()
     return stripped.ifEmpty { displayName }
@@ -66,7 +71,7 @@ fun extractTitle(displayName: String): String {
 fun Chip(text: String, filled: Boolean = false, color: Color? = null, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     val accent = color ?: palette.accent
-    val background = if (filled) accent.copy(alpha = 0.16f) else palette.card
+    val background = if (filled) accent.copy(alpha = 0.16f) else palette.glassFill(LocalOpaqueGlass.current)
     val textColor = if (filled) accent else palette.textSecondary
 
     Box(
@@ -82,17 +87,39 @@ fun Chip(text: String, filled: Boolean = false, color: Color? = null, modifier: 
 
 /** Флаг страны (или заглушка) в маленькой рамке со срезанным углом. */
 @Composable
-fun FlagBadge(flag: String, modifier: Modifier = Modifier) {
+fun FlagBadge(config: ProxyConfig, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     val shape = cutRect(10.dp)
+    val context = LocalContext.current.applicationContext
+    val preview = LocalInspectionMode.current
+    // Preview only: synthetic explicit names, no async access or actual profiles.
+    val previewCountry = if (preview) (CountryLabels.classify(config.name) as? CountryLabels.Decision.Known)?.let { CountryResolver.Country(it.code, CountryResolver.Source.LABEL) } else null
+    val changes by remember(config.address) { CountryResolver.changesFor(config.address) }.collectAsState(initial = 0L)
+    val country by produceState<CountryResolver.Country?>(previewCountry, config.name, config.address, changes) {
+        if (!preview) value = CountryResolver.resolved(context, config.name, config.address)
+    }
+    val code = country?.code
+    fun loadFlag(c: String): ImageBitmap? = runCatching {
+        context.assets.open("country-flags/${c.lowercase(java.util.Locale.ROOT)}.png").use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+    }.getOrNull()
+    val previewFlag = if (preview && code != null && code in CountryLabels.iso) remember(code) { loadFlag(code) } else null
+    val flag by androidx.compose.runtime.key(code) {
+        produceState<ImageBitmap?>(previewFlag, code) {
+            if (!preview) {
+                value = null
+                if (code != null && code in CountryLabels.iso) value = withContext(Dispatchers.IO) { loadFlag(code) }
+            }
+        }
+    }
+    val label = country?.let { CountryLabels.display(it.code) + if (it.source == CountryResolver.Source.LABEL) L.t(" — метка узла", " — node label") else L.t(" — примерная страна входящего адреса", " — approximate ingress IP country") }
+        ?: L.t("Страна неизвестна", "Unknown country")
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(30.dp)
-            .clip(shape)
-            .background(palette.card),
+        modifier = modifier.size(30.dp).clip(shape).background(palette.glassFill(LocalOpaqueGlass.current))
+            .semantics { contentDescription = label },
     ) {
-        Text(text = flag.ifBlank { "•" }, fontSize = 15.sp)
+        flag?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.size(24.dp,18.dp).clip(RoundedCornerShape(3.dp)), contentScale = ContentScale.Fit) }
+            ?: Text(text = code?.let(CountryLabels::emoji) ?: "🌐", fontSize = 15.sp)
     }
 }
 
@@ -218,7 +245,6 @@ fun ServerRow(
 ) {
     val palette = LocalPalette.current
     val shape = cutRect(18.dp)
-    val flag = remember(config.displayName) { extractFlag(config.displayName) }
     val title = remember(config.displayName) { extractTitle(config.displayName) }
 
     // Раньше выбранную строку было видно только по чуть более светлой
@@ -240,7 +266,7 @@ fun ServerRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (isSelected) palette.card else Color.Transparent)
+            .background(if (isSelected) palette.glassFill(LocalOpaqueGlass.current) else Color.Transparent)
             .then(selectionBorder)
             .clickable(onClick = onSelect)
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -251,7 +277,7 @@ fun ServerRow(
             color = palette.textSecondary,
             modifier = Modifier.width(20.dp),
         )
-        FlagBadge(flag = flag)
+        androidx.compose.runtime.key(config.id, config.name, config.address) { FlagBadge(config = config) }
         Spacer(Modifier.width(10.dp))
 
         Column(modifier = Modifier.weight(1f)) {

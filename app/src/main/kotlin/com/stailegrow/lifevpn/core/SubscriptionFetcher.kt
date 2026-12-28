@@ -193,6 +193,8 @@ object SubscriptionFetcher {
         if (addresses.any(::isForbiddenAddress)) {
             throw FetchException(L.t("Ссылки на локальную сеть не поддерживаются.", "Links to the local network are not supported."))
         }
+        // Observe an already-authorized exact-host resolution, never a different endpoint.
+        runCatching { CountryResolver.recordNormalResolution(host, addresses) }
         return addresses
     }
 

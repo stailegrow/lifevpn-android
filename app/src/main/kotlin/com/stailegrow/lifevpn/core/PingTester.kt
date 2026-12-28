@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import com.stailegrow.lifevpn.vpn.LifeVpnService
 import java.net.InetSocketAddress
+import java.net.InetAddress
 import java.net.Socket
 
 /**
@@ -63,7 +64,12 @@ object PingTester {
                     // "через подключенный сервер" вместо честной задержки от
                     // локального интернета, как и было задумано изначально.
                     LifeVpnService.protectSocket(socket)
-                    socket.connect(InetSocketAddress(host, port), timeoutMs)
+                    // Same normal resolver as the prior InetSocketAddress(host, port).
+                    // Preserve its first-address selection, but give display metadata
+                    // all returned addresses; never resolve a second time for flags.
+                    val addresses = InetAddress.getAllByName(host)
+                    runCatching { CountryResolver.recordNormalResolution(host, addresses.toList()) }
+                    socket.connect(InetSocketAddress(addresses.first(), port), timeoutMs)
                 }
                 ((System.nanoTime() - started) / 1_000_000L).toInt()
             } catch (e: Exception) {

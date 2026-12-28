@@ -2,6 +2,7 @@ package com.stailegrow.lifevpn.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stailegrow.lifevpn.ui.theme.HudType
 import com.stailegrow.lifevpn.ui.theme.LocalPalette
+import com.stailegrow.lifevpn.ui.theme.LocalOpaqueGlass
 import com.stailegrow.lifevpn.ui.theme.Palette
 import kotlin.math.PI
 import kotlin.math.cos
@@ -39,7 +41,7 @@ import kotlin.math.sin
  * и вставок в духе техно-плашек — вордмарк это просто маленький фирменный
  * знак + название, ровно как в согласованном эскизе (Main.dc.html):
  * "●  Life VPN", без рамки и без фона под текстом. Статус-пилюля и кнопка
- * "+" — мягкие полупрозрачные кружки без обводки, тот же язык, что и
+ * "+" — мягкие полупрозрачные кружки с тонким светлым краем, тот же язык, что и
  * круглые иконки в шапке эскиза.
  */
 @Composable
@@ -72,7 +74,8 @@ private fun SecureBadge(connected: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(shape)
-            .background(palette.card)
+            .background(palette.glassFill(LocalOpaqueGlass.current))
+            .border(1.dp, palette.glassEdge, shape)
             .padding(horizontal = 12.dp, vertical = 7.dp),
     ) {
         Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(dotColor))
@@ -94,7 +97,8 @@ private fun AddButton(onClick: () -> Unit) {
         modifier = Modifier
             .size(36.dp)
             .clip(CircleShape)
-            .background(palette.card)
+            .background(palette.glassFill(LocalOpaqueGlass.current))
+            .border(1.dp, palette.glassEdge, CircleShape)
             .clickable(onClick = onClick),
     ) {
         Text(text = "+", color = palette.accent, style = HudType.hero(18.sp))

@@ -1,6 +1,10 @@
 package com.stailegrow.lifevpn.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stailegrow.lifevpn.BuildConfig
@@ -54,6 +60,7 @@ import com.stailegrow.lifevpn.ui.components.NoticeBanner
 import com.stailegrow.lifevpn.ui.components.NoticeTone
 import com.stailegrow.lifevpn.ui.theme.HudType
 import com.stailegrow.lifevpn.ui.theme.LocalPalette
+import com.stailegrow.lifevpn.ui.theme.LocalOpaqueGlass
 import com.stailegrow.lifevpn.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -359,7 +366,7 @@ private fun EditDomainsDialog(initial: String, onDismiss: () -> Unit, onSave: (S
 }
 
 @Composable
-private fun LanguageCard(modifier: Modifier = Modifier) {
+internal fun LanguageCard(modifier: Modifier = Modifier) {
     val language by SettingsStore.language.collectAsState()
     HudCard(title = L.t("Язык", "Language"), modifier = modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -385,7 +392,7 @@ private fun LanguagePill(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) palette.accent.copy(alpha = 0.16f) else palette.card)
+            .background(if (selected) palette.accent.copy(alpha = 0.16f) else palette.glassFill(LocalOpaqueGlass.current))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
@@ -395,41 +402,36 @@ private fun LanguagePill(text: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun ThemeCard(modifier: Modifier = Modifier) {
-    val palette = LocalPalette.current
     val paletteId by ThemeStore.paletteId.collectAsState()
+    ThemePickerCard(paletteId, ThemeStore::select, modifier)
+}
 
+@Composable
+internal fun ThemePickerCard(paletteId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalPalette.current
     HudCard(title = L.t("Тема", "Theme"), modifier = modifier) {
-        // Десять тем — два ровных ряда по пять: тёмные и светлые, как в
-        // macOS-версии.
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (row in Palette.all.chunked(5)) {
-                Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
-                    for (p in row) {
-                        val isSelected = p.id == paletteId
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.clickable { ThemeStore.select(p.id) },
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .border(
-                                        width = if (isSelected) 3.dp else 1.dp,
-                                        color = if (isSelected) p.accentStart else palette.cardBorder,
-                                        shape = CircleShape,
-                                    )
-                                    .padding(4.dp)
-                                    .clip(CircleShape)
-                                    .background(p.accentStart),
-                            )
-                            Text(
-                                text = L.t(p.nameRU, p.nameEN),
-                                style = HudType.label(10.sp),
-                                color = if (isSelected) palette.textPrimary else palette.textSecondary,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                        }
-                    }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+        ) {
+            for (p in Palette.all) {
+                val isSelected = p.id == paletteId
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.widthIn(min = 52.dp)
+                        .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(p.id) }),
+                ) {
+                    Box(
+                        modifier = Modifier.size(40.dp)
+                            .border(width = if (isSelected) 3.dp else 1.dp,
+                                color = if (isSelected) p.accentStart else palette.cardBorder, shape = CircleShape)
+                            .padding(4.dp).clip(CircleShape).background(p.accentStart),
+                    )
+                    Text(
+                        text = L.t(p.nameRU, p.nameEN), style = HudType.label(10.sp),
+                        color = if (isSelected) palette.textPrimary else palette.textSecondary,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
                 }
             }
         }
@@ -437,7 +439,7 @@ private fun ThemeCard(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BehaviorCard(modifier: Modifier = Modifier) {
+internal fun BehaviorCard(modifier: Modifier = Modifier) {
     val bypassLAN by SettingsStore.bypassLAN.collectAsState()
     val pingOnLaunch by SettingsStore.pingOnLaunch.collectAsState()
     val liveBackground by SettingsStore.liveBackground.collectAsState()
@@ -592,6 +594,8 @@ private fun AboutCard(modifier: Modifier = Modifier) {
                 Text(L.t("Пакет", "Package"), style = HudType.body(12.sp), color = palette.textSecondary)
                 Text(BuildConfig.APPLICATION_ID, style = HudType.code(12.sp), color = palette.textPrimary)
             }
+            Text("IP Geolocation by DB-IP · db-ip.com · CC BY 4.0", style = HudType.body(10.sp), color = palette.textSecondary, modifier = Modifier.padding(top = 8.dp))
+            Text(L.t("Флаги: flag-icons 7.9.0 · MIT. Страна IP приблизительная, не гарантирует страну выхода.", "Flags: flag-icons 7.9.0 · MIT. IP country is approximate, not the tunnel exit."), style = HudType.body(10.sp), color = palette.textSecondary)
         }
     }
 }

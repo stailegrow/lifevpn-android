@@ -28,9 +28,8 @@ DNS и выбор приложений Life VPN настраивает сам.
 ## Ваш цвет
 
 Основная тема **Life** — тёплый почти чёрный фон и оранжевый акцент, в одном
-стиле с macOS-версией Life VPN. Рядом — пастельные Небо, Мята, Лаванда,
-Персик и Роза, мягкая тёмная Ночь и честный чёрный AMOLED, где даже кнопка
-в покое чёрная. Живой фон переливается оттенками выбранной темы.
+стиле с macOS-версией Life VPN. Остаются Life night с чёрным фоном, Персик
+и Роза, а также опциональный «Новый год»; карточки стали прозрачнее, прежние цвета, форма, кнопка и живой фон сохранены.
 
 Локальная версия 3.3.0 (versionCode 14), Xray-core 26.12.22. Сборка ядра фиксирует `XRAY_VERSION`, `XRAY_CORE_VERSION` и `LIBXRAY_COMMIT`; инструкции — `Scripts/build-libxray.sh`. Канал обновлений и оформление Life VPN не изменены.
 
@@ -65,6 +64,10 @@ DNS и выбор приложений Life VPN настраивает сам.
 появляется баннер, а в «Настройках» — кнопка «Скачать».
 
 **Требования:** Android 7.0 или новее, 64-битный процессор (arm64).
+
+## Страны узлов (офлайн)
+
+Страна определяется по явной метке профиля или приближённому офлайн IP-индексу DB-IP (входящий адрес, не страна выхода). Дополнительные DNS/IP API не используются. Лицензия и воспроизводимый формат: [GeoIP](Scripts/geoip-country/README.md), CC BY 4.0; локальные флаги flag-icons 7.9.0, MIT.
 
 ## Приватность
 
@@ -110,8 +113,7 @@ button, fast nodes and a clean interface — no accounts, no root.
 - **Honest latency**, measured straight from your phone to each node, and a
   speed test across three sources.
 - **Quick Settings tile** to toggle the VPN without opening the app.
-- **Themes**: the signature warm-dark Life theme, five pastels, a soft Night
-  and a true-black AMOLED, all with a living background.
+- **Themes**: Life, Life night, Peach, Rose and optional New Year, with the original colors and living background, and lighter glass surfaces.
 - **Automatic updates** from GitHub releases, installed in a couple of taps.
 
 **Install:** download the APK from the

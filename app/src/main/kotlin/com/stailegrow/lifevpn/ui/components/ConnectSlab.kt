@@ -11,8 +11,13 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,12 +48,18 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stailegrow.lifevpn.core.ConnectionState
 import com.stailegrow.lifevpn.core.L
+import com.stailegrow.lifevpn.core.PingQuality
 import com.stailegrow.lifevpn.ui.theme.HudType
 import com.stailegrow.lifevpn.ui.theme.LocalPalette
+import com.stailegrow.lifevpn.ui.theme.LocalOpaqueGlass
 import com.stailegrow.lifevpn.ui.theme.Palette
 import com.stailegrow.lifevpn.ui.theme.accentBrush
 import com.stailegrow.lifevpn.ui.theme.cutRect
@@ -58,23 +69,11 @@ import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * ConnectSlab — главный элемент управления, Life VPN 2.0. Никакой
- * карточки-рамки вокруг: как в согласованном эскизе (Main.dc.html), кнопка
- * с мягким ореолом и статус-текст сидят прямо на анимированном фоне,
- * без обводки и без прямоугольной подложки. Тап в любом месте — toggle()
- * выбранного сервера (сохранено из версии 1).
- *
- * Состояния:
- *  - Disconnected: дыхание, глиф "питание", подпись — имя сервера или
- *    "Выберите сервер".
- *  - Connecting: чаще "дышит" и вращается, спиннер вместо глифа, вокруг
- *    плывут три орбитальные точки.
- *  - Connected: зеленоватый акцентный градиент, галочка вместо глифа,
- *    разовая вспышка искр наружу, время сессии и внешний IP мягкими
- *    пилюлями.
- *  - Failed: сплошная заливка bad, заголовок и подпись цвета bad.
- */
+/** Compact hero using the original Life orb and real connection data. */
+internal fun useHorizontalHero(widthDp: Float, fontScale: Float): Boolean =
+    widthDp >= if (fontScale >= 1.3f) 310f else 245f
+
+/** Keep one real toggle target (the whole card), just as before. */
 @Composable
 fun ConnectSlab(
     state: ConnectionState,
@@ -83,76 +82,108 @@ fun ConnectSlab(
     connectedSinceMillis: Long?,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    protocol: String? = null,
+    pingMs: Int? = null,
+    pingMeasured: Boolean = false,
 ) {
     val palette = LocalPalette.current
     val connected = state is ConnectionState.Connected
     val connecting = state is ConnectionState.Connecting
     val failed = state is ConnectionState.Failed
-    val enabled = serverName != null
-
-    val headlineColor = if (failed) palette.bad else palette.textPrimary
-    val headlineText = when (state) {
-        is ConnectionState.Connected -> L.t("Подключено", "Connected")
-        is ConnectionState.Connecting -> L.t("Подключение", "Connecting")
-        is ConnectionState.Failed -> L.t("Ошибка", "Error")
-        is ConnectionState.Disconnected -> L.t("Не подключено", "Not connected")
-    }
-    val captionText = when (state) {
-        is ConnectionState.Failed -> state.message
-        is ConnectionState.Connecting -> L.t("устанавливаем защищённый канал", "establishing a secure channel")
-        else -> serverName ?: L.t("нажмите, чтобы включить", "tap to turn on")
-    }
-
     val toggleInteractionSource = remember { MutableInteractionSource() }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = toggleInteractionSource,
-                indication = null,
-                enabled = enabled,
-            ) { onToggle() }
-            .padding(vertical = 18.dp),
+    val fontScale = LocalDensity.current.fontScale
+    val action = if (connected || connecting) L.t("Отключить VPN", "Disconnect VPN") else L.t("Подключить VPN", "Connect VPN")
+    HudCard(
+        modifier = modifier.clickable(
+            interactionSource = toggleInteractionSource, indication = null,
+            enabled = serverName != null, role = Role.Button, onClickLabel = action, onClick = onToggle,
+        ),
+        innerPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+        emphasizedModule = true,
     ) {
-        BlobConnectButton(connected = connected, connecting = connecting, failed = failed, palette = palette)
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(text = headlineText, style = HudType.hero(18.sp), color = headlineColor)
-        Text(
-            text = captionText,
-            style = HudType.body(13.sp),
-            color = palette.textSecondary,
-            maxLines = 1,
-        )
-
-        if (connected && (connectedSinceMillis != null || externalIP != null)) {
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (connectedSinceMillis != null) {
-                    StatPill(valueContent = { UptimeText(sinceMillis = connectedSinceMillis, color = palette.textPrimary) }, label = L.t("время", "time"))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val availableWidth = maxWidth
+            val horizontal = useHorizontalHero(availableWidth.value, fontScale)
+            if (horizontal) {
+                val orbSize = minOf(156.dp, availableWidth * 0.47f)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BlobConnectButton(connected, connecting, failed, palette, orbSize)
+                    Column(Modifier.weight(1f)) {
+                        ConnectionDetails(state, serverName, protocol, connectedSinceMillis, pingMs, pingMeasured, externalIP)
+                    }
                 }
-                externalIP?.let {
-                    StatPill(valueContent = { Text(text = it, style = HudType.code(13.sp), color = palette.textPrimary) }, label = "IP")
+            } else {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    BlobConnectButton(connected, connecting, failed, palette, minOf(150.dp, availableWidth))
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+                        ConnectionDetails(state, serverName, protocol, connectedSinceMillis, pingMs, pingMeasured, externalIP)
+                    }
                 }
             }
         }
     }
 }
 
-/** Мягкая полупрозрачная пилюля для статистики — тот же язык, что круглые
- *  иконки в шапке эскиза: заливка без обводки. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatPill(valueContent: @Composable () -> Unit, label: String) {
+private fun ConnectionDetails(
+    state: ConnectionState, serverName: String?, protocol: String?, connectedSinceMillis: Long?,
+    pingMs: Int?, pingMeasured: Boolean, externalIP: String?,
+) {
     val palette = LocalPalette.current
-    val shape = cutRect(16.dp)
+    val connected = state is ConnectionState.Connected
+    val headlineText = when (state) {
+        is ConnectionState.Connected -> L.t("Подключено", "Connected")
+        is ConnectionState.Connecting -> L.t("Подключение", "Connecting")
+        is ConnectionState.Failed -> L.t("Ошибка", "Error")
+        is ConnectionState.Disconnected -> L.t("Не подключено", "Not connected")
+    }
+    val nodeText = serverName?.let { listOfNotNull(it, protocol?.takeIf(String::isNotBlank)).joinToString(" · ") }
+    val caption = when (state) {
+        is ConnectionState.Failed -> state.message
+        is ConnectionState.Connecting -> L.t("устанавливаем защищённый канал", "establishing a secure channel")
+        else -> nodeText ?: L.t("нажмите, чтобы включить", "tap to turn on")
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(text = headlineText, style = HudType.hero(18.sp), color = if (state is ConnectionState.Failed) palette.bad else palette.textPrimary)
+        Text(text = caption, style = HudType.body(13.sp), color = palette.textSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if ((state is ConnectionState.Connecting || state is ConnectionState.Failed) && nodeText != null) {
+            Text(text = nodeText, style = HudType.body(13.sp), color = palette.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp), maxItemsInEachRow = 2) {
+            StatPill(label = L.t("время", "time")) {
+                if (connected && connectedSinceMillis != null) UptimeText(connectedSinceMillis, palette.textPrimary)
+                else Text("—", style = HudType.code(13.sp), color = palette.textPrimary)
+            }
+            StatPill(label = L.t("пинг", "ping")) {
+                val pingColor = pingMs?.let { when (PingQuality.of(it)) {
+                    PingQuality.GOOD -> palette.good
+                    PingQuality.FAIR -> palette.warn
+                    PingQuality.POOR -> palette.bad
+                } } ?: palette.textSecondary
+                val pingText = if (pingMs != null) "$pingMs ${L.t("мс", "ms")}" else if (pingMeasured) L.t("Н/Д", "N/A") else "—"
+                Text(pingText, style = HudType.code(13.sp), color = pingColor, maxLines = 1)
+            }
+        }
+        // Previously visible on the Home hero. Keep the actual external IP;
+        // time and ping have the two compact chips in the new layout.
+        if (connected && !externalIP.isNullOrBlank()) {
+            Text("IP · $externalIP", style = HudType.code(11.sp), color = palette.textSecondary)
+        }
+    }
+}
+
+/** Existing glass style, with compact padding to fit two metrics on a phone. */
+@Composable
+private fun StatPill(label: String, valueContent: @Composable () -> Unit) {
+    val palette = LocalPalette.current
+    val shape = cutRect(12.dp)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(shape)
-            .background(palette.card)
-            .padding(horizontal = 15.dp, vertical = 9.dp),
+        modifier = Modifier.clip(shape)
+            .background(palette.glassFill(LocalOpaqueGlass.current))
+            .border(1.dp, palette.glassEdge, shape)
+            .padding(horizontal = 9.dp, vertical = 6.dp),
     ) {
         valueContent()
         Text(text = label, style = HudType.label(9.sp), color = palette.textSecondary)
@@ -166,7 +197,7 @@ private fun StatPill(valueContent: @Composable () -> Unit, label: String) {
  * тут не проблема.
  */
 @Composable
-private fun BlobConnectButton(connected: Boolean, connecting: Boolean, failed: Boolean, palette: Palette) {
+private fun BlobConnectButton(connected: Boolean, connecting: Boolean, failed: Boolean, palette: Palette, outerSize: Dp) {
     val infinite = rememberInfiniteTransition(label = "blob")
 
     // Все "часы" анимации теперь идут с ФИКСИРОВАННЫМ периодом, который
@@ -263,15 +294,16 @@ private fun BlobConnectButton(connected: Boolean, connecting: Boolean, failed: B
     val haloColor = when {
         failed -> palette.bad
         amoledBlack -> Color(0xFF2A2A31)
+        connected && palette.id == "holiday" -> palette.good
         else -> palette.accentStart
     }
     // Глиф обычно рисуется цветом фона экрана — так он читается на фоне
     // цветной заливки кнопки. Но на чёрной AMOLED-кнопке фон = чёрный, и
     // такой глиф был бы не виден — на это время берём светлый цвет текста.
-    val glyphColor = if (amoledBlack) palette.textPrimary else palette.background
+    val glyphColor = if (amoledBlack) palette.textPrimary else palette.onAccent ?: palette.background
     val orbitColor = if (connected) palette.good else palette.accentStart
 
-    val outerSize = 208.dp
+    val scaling = outerSize.value / 208f
 
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(outerSize)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -297,7 +329,7 @@ private fun BlobConnectButton(connected: Boolean, connecting: Boolean, failed: B
             val gradEnd = Offset(center.x + gradDx * blobRadius, center.y + gradDy * blobRadius)
             val fillBrush = when {
                 failed -> Brush.linearGradient(listOf(palette.bad, palette.bad), start = gradStart, end = gradEnd)
-                connected -> Brush.linearGradient(listOf(palette.good, palette.accentEnd), start = gradStart, end = gradEnd)
+                connected -> Brush.linearGradient(listOf(palette.good, palette.connectedAccentEnd ?: palette.accentEnd), start = gradStart, end = gradEnd)
                 amoledBlack -> Brush.linearGradient(listOf(Color(0xFF0D0D10), Color(0xFF000000)), start = gradStart, end = gradEnd)
                 else -> Brush.linearGradient(listOf(palette.accentStart, palette.accentEnd), start = gradStart, end = gradEnd)
             }
@@ -353,8 +385,8 @@ private fun BlobConnectButton(connected: Boolean, connecting: Boolean, failed: B
                 // анимации (0°/360°), что и давало заметный "скачок" точек
                 // каждые ~1.3 секунды. Скорость орбиты регулируется только
                 // периодом самих часов (см. orbitAngleDeg выше).
-                val orbitRadius = blobRadius + 26.dp.toPx()
-                val dotRadius = 4.dp.toPx()
+                val orbitRadius = blobRadius + (26.dp * scaling).toPx()
+                val dotRadius = (4.dp * scaling).toPx()
                 repeat(3) { index ->
                     val orbitAngleRad = Math.toRadians((orbitAngleDeg + index * 120f).toDouble())
                     val cx = center.x + orbitRadius * cos(orbitAngleRad).toFloat()
@@ -366,7 +398,7 @@ private fun BlobConnectButton(connected: Boolean, connecting: Boolean, failed: B
             if (sparkleProgress.value > 0f && sparkleProgress.value < 1f) {
                 val burst = sparkleProgress.value
                 val fade = 1f - burst
-                val travel = blobRadius + 30.dp.toPx() * burst
+                val travel = blobRadius + (30.dp * scaling).toPx() * burst
                 val sparkleAngles = listOf(-70f, 20f, 130f, 205f)
                 sparkleAngles.forEach { sparkleAngleDeg ->
                     val sparkleAngleRad = Math.toRadians(sparkleAngleDeg.toDouble())
@@ -374,7 +406,7 @@ private fun BlobConnectButton(connected: Boolean, connecting: Boolean, failed: B
                     val sy = center.y + travel * sin(sparkleAngleRad).toFloat()
                     drawCircle(
                         color = Color.White.copy(alpha = fade * 0.9f),
-                        radius = (2f + 2f * burst).dp.toPx(),
+                        radius = ((2f + 2f * burst).dp * scaling).toPx(),
                         center = Offset(sx, sy),
                     )
                 }
@@ -527,7 +559,7 @@ private fun UptimeText(sinceMillis: Long?, color: Color) {
     Text(text = text, style = HudType.code(13.sp), color = color)
 }
 
-private fun formatUptime(elapsedMillis: Long): String {
+internal fun formatUptime(elapsedMillis: Long): String {
     val totalSeconds = (elapsedMillis / 1000).coerceAtLeast(0)
     val h = totalSeconds / 3600
     val m = (totalSeconds % 3600) / 60

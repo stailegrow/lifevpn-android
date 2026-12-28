@@ -55,12 +55,13 @@ fun SubscriptionCard(
     onDelete: () -> Unit,
     onRename: (String) -> Unit,
     modifier: Modifier = Modifier,
+    emphasizedModule: Boolean = false,
 ) {
     val palette = LocalPalette.current
     var menuOpen by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
 
-    HudCard(title = L.t("Подписка", "Subscription"), modifier = modifier) {
+    HudCard(title = L.t("Подписка", "Subscription"), modifier = modifier, emphasizedModule = emphasizedModule) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = subscription.displayName,
@@ -195,10 +196,11 @@ fun ServersCard(
     onPingAll: (() -> Unit)?,
     isPinging: Boolean,
     modifier: Modifier = Modifier,
+    emphasizedModule: Boolean = false,
 ) {
     val palette = LocalPalette.current
 
-    HudCard(title = title, modifier = modifier) {
+    HudCard(title = title, modifier = modifier, emphasizedModule = emphasizedModule) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,

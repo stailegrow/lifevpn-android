@@ -81,6 +81,9 @@ fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier) {
                 serverName = slabServer?.displayName,
                 externalIP = externalIP,
                 connectedSinceMillis = connectedSince,
+                protocol = slabServer?.let { server -> listOf(server.kind.rawValue.uppercase(), server.security.rawValue.takeUnless { it == "none" }?.uppercase()).filterNotNull().joinToString(" · ") },
+                pingMs = slabServer?.id?.let { pings[it] },
+                pingMeasured = slabServer?.id?.let(pings::containsKey) ?: false,
                 onToggle = { slabServer?.let(onToggle) },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -104,6 +107,7 @@ fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier) {
                     onRefresh = { scope.launch { ServerStore.refresh(subscription) } },
                     onDelete = { scope.launch { ServerStore.removeSubscription(subscription.id) } },
                     onRename = { newName -> ServerStore.renameSubscription(subscription.id, newName) },
+                    emphasizedModule = true,
                 )
                 if (nodes.isNotEmpty()) {
                     ServersCard(
@@ -118,6 +122,7 @@ fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier) {
                         onDelete = null,
                         onPingAll = { scope.launch { ServerStore.pingAll() } },
                         isPinging = isPinging,
+                        emphasizedModule = true,
                     )
                 }
             }
@@ -137,6 +142,7 @@ fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier) {
                     onDelete = { id -> scope.launch { ServerStore.remove(setOf(id)) } },
                     onPingAll = { scope.launch { ServerStore.pingAll() } },
                     isPinging = isPinging,
+                    emphasizedModule = true,
                 )
             }
         }

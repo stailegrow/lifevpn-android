@@ -3,6 +3,17 @@ package com.stailegrow.lifevpn.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +30,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.stailegrow.lifevpn.ui.theme.LocalPalette
+import com.stailegrow.lifevpn.ui.theme.LocalOpaqueGlass
 import com.stailegrow.lifevpn.ui.theme.Palette
 import kotlin.math.min
 import kotlin.math.sin
@@ -42,30 +54,60 @@ import kotlinx.coroutines.delay
 @Composable
 fun AppBackground(animated: Boolean, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
+    val opaque = LocalOpaqueGlass.current
     val density = LocalDensity.current
     var elapsedMs by remember { mutableStateOf(0L) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
-    if (animated) {
-        LaunchedEffect(Unit) {
-            val startMs = System.currentTimeMillis()
+    val context = LocalContext.current
+    val preview = LocalInspectionMode.current
+    var reduceMotion by remember { mutableStateOf(false) }
+    var foreground by remember { mutableStateOf(true) }
+    if (!preview) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        DisposableEffect(lifecycle, context) {
+            fun updateMotion() {
+                reduceMotion = runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+            }
+            updateMotion()
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) { updateMotion() }
+            }
+            val registered = runCatching {
+                context.contentResolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+            }.isSuccess
+            val lifecycleObserver = LifecycleEventObserver { _, _ -> foreground = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
+            foreground = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            lifecycle.addObserver(lifecycleObserver)
+            onDispose {
+                lifecycle.removeObserver(lifecycleObserver)
+                if (registered) context.contentResolver.unregisterContentObserver(observer)
+            }
+        }
+    }
+    val running = animated && !opaque && !reduceMotion && foreground && !preview
+    LaunchedEffect(running) {
+        if (running) {
+            val start = SystemClock.elapsedRealtime()
+            val base = elapsedMs
             while (true) {
-                elapsedMs = System.currentTimeMillis() - startMs
-                delay(33)
+                elapsedMs = advanceBackgroundElapsed(base, start, SystemClock.elapsedRealtime())
+                delay(33) // unchanged maximum frame cadence
             }
         }
     }
 
-    val vignetteBrush = remember(canvasSize, density, palette.background) {
-        buildVignetteBrush(canvasSize, density, palette.background)
+    val vignetteBrush = remember(canvasSize, density, palette.background, opaque) {
+        buildVignetteBrush(canvasSize, density, palette.background, opaque)
     }
 
     Canvas(modifier = modifier.onSizeChanged { canvasSize = it }) {
         drawSoftBackground(
             palette = palette,
-            timeSec = elapsedMs / 1000f,
-            animated = animated,
+            timeSec = elapsedMs / 1000f * 1.25f,
+            animated = elapsedMs > 0L,
             vignetteBrush = vignetteBrush,
+            opaque = opaque,
         )
     }
 }
@@ -73,7 +115,7 @@ fun AppBackground(animated: Boolean, modifier: Modifier = Modifier) {
 /** Виньетка не зависит от времени — считается один раз на размер экрана и
  *  палитру. Задача не "прижать" фон рамкой, а чуть притушить самые края,
  *  чтобы карточки в центре читались лучше даже при более ярком переливании. */
-private fun buildVignetteBrush(canvasSize: IntSize, density: Density, backgroundColor: Color): Brush {
+private fun buildVignetteBrush(canvasSize: IntSize, density: Density, backgroundColor: Color, opaque: Boolean): Brush {
     if (canvasSize.width <= 0 || canvasSize.height <= 0) {
         return Brush.radialGradient(listOf(Color.Transparent, Color.Transparent))
     }
@@ -83,12 +125,15 @@ private fun buildVignetteBrush(canvasSize: IntSize, density: Density, background
         Brush.radialGradient(
             0f to Color.Transparent,
             innerStop to Color.Transparent,
-            1f to backgroundColor.copy(alpha = 0.55f),
+            1f to backgroundColor.copy(alpha = if (opaque) 0.55f else 0.32f),
             center = Offset(canvasSize.width / 2f, canvasSize.height / 2f),
             radius = vignetteRadius,
         )
     }
 }
+
+internal fun advanceBackgroundElapsed(base: Long, started: Long, now: Long): Long =
+    base + (now - started).coerceAtLeast(0L)
 
 private class DriftingBlob(
     // Точка отдыха в долях ширины/высоты экрана (0..1) — раскладка
@@ -118,6 +163,7 @@ private fun DrawScope.drawSoftBackground(
     timeSec: Float,
     animated: Boolean,
     vignetteBrush: Brush,
+    opaque: Boolean,
 ) {
     // На тёмных темах (Ночь/AMOLED) собственные "тёмные" оттенки пятен
     // почти сливаются с фоном — подмешиваем акцентные цвета темы, чтобы
@@ -126,19 +172,23 @@ private fun DrawScope.drawSoftBackground(
     // У «Life» акцент — насыщенный оранжевый: подмешиваем его слабее, чтобы
     // фон тлел тёплым светом, как у Life Panel, а не горел.
     val accentMix = if (palette.id == "life") 0.38f else 0.55f
-    val cycleColors = if (palette.isDark) {
+    val cycleColors = if (palette.id == "holiday") {
+        paletteColors + palette.blob1
+    } else if (palette.isDark) {
         paletteColors.map { lerp(it, palette.accentStart, accentMix) } + lerp(palette.blob1, palette.accentEnd, accentMix)
     } else {
         paletteColors + lerp(palette.blob2, palette.accentStart, 0.35f)
     }
     val alpha = when {
-        palette.id == "life" -> 0.42f
-        palette.isDark -> 0.5f
-        else -> 0.68f
+        palette.id == "holiday" -> if (opaque) 0.50f else 0.68f
+        // Preserve the original background at elevated system contrast.
+        palette.id == "life" -> if (opaque) 0.42f else 0.70f
+        palette.isDark -> if (opaque) 0.5f else 0.76f
+        else -> if (opaque) 0.68f else 0.92f
     }
     val minDim = min(size.width, size.height)
 
-    blobs.forEach { blob ->
+    blobs.forEachIndexed { index, blob ->
         val t = if (!animated) 0f else (timeSec / blob.periodSec + blob.phase) * (2f * Math.PI.toFloat())
         val driftPx = blob.driftFraction * minDim
         val offsetX = sin(t) * driftPx
@@ -154,7 +204,10 @@ private fun DrawScope.drawSoftBackground(
 
         // Переливание цвета — каждое пятно плавно перетекает между всеми
         // оттенками палитры по кругу, со своим периодом и фазой.
-        val colorT = if (!animated) 0f else (timeSec / blob.colorCyclePeriodSec + blob.colorPhase) % 1f
+        val colorT = if (palette.id == "holiday") {
+            // Different existing seasonal hues are visible even in the frozen frame.
+            ((if (animated) timeSec / blob.colorCyclePeriodSec else 0f) + index.toFloat() / cycleColors.size) % 1f
+        } else if (!animated) 0f else (timeSec / blob.colorCyclePeriodSec + blob.colorPhase) % 1f
         val segment = colorT * cycleColors.size
         val i0 = segment.toInt().coerceIn(0, cycleColors.size - 1)
         val i1 = (i0 + 1) % cycleColors.size
