@@ -9,13 +9,13 @@ class HomeDockTest {
             val offset=holidayTopOffset(slack.toFloat(),width)
             assertTrue(offset<=slack);assertTrue(offset>=0)
             if(offset>0) {
-                val tree=fitHolidayTree(offset+4f,width,false)!!
+                val tree=fitHolidayTree(offset+4f,width,false,minHeight=72f)!!
                 assertEquals(offset,tree.height+16f,.001f)
-                assertTrue(tree.height>=84f && tree.height<=170f)
+                assertTrue(tree.height>=72f && tree.height<=170f)
             }
         }
-        assertEquals(0f,holidayTopOffset(99f,350f),0f)
-        assertEquals(102f,holidayTopOffset(102f,350f),.001f)
+        assertEquals(0f,holidayTopOffset(87f,350f),0f)
+        assertEquals(92f,holidayTopOffset(92f,350f),.001f)
     }
 
     @Test fun independentListAlwaysRetainsUsableShareOfContentViewport() {

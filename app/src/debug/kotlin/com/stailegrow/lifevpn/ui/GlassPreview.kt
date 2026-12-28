@@ -22,7 +22,7 @@ import com.stailegrow.lifevpn.ui.theme.Palette
 /** Debug-only Compose host preview, with real UI components and synthetic nodes.
  * No stores, credentials, actual subscriptions, network, activity or VPN. */
 @Composable
-private fun GlassFixture(palette: Palette, settings: Boolean = false, state: ConnectionState = ConnectionState.Connected, previewPhase: Double? = null, tab: AppTab = if (settings) AppTab.SETTINGS else AppTab.HOME, navPosition: Float = tab.ordinal.toFloat(), heroBottom: Boolean = false) {
+private fun GlassFixture(palette: Palette, settings: Boolean = false, state: ConnectionState = ConnectionState.Connected, previewPhase: Double? = null, tab: AppTab = if (settings) AppTab.SETTINGS else AppTab.HOME, navPosition: Float = tab.ordinal.toFloat(), heroBottom: Boolean = false, bottomInsetDp: Int = 0, scrollToEnd: Boolean = false) {
     val nodes = listOf(
         ProxyConfig(id="sample-1", name="🇩🇪 Frankfurt", address="frankfurt.example.invalid", security=Security.REALITY),
         ProxyConfig(id="sample-2", name="🇳🇱 Amsterdam", address="amsterdam.example.invalid", security=Security.TLS, transport=Transport.XHTTP),
@@ -33,11 +33,11 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
             Box(Modifier.fillMaxSize()) {
                 val holidayClock = remember { mutableStateOf(HolidayClock(previewPhase ?: 0.0, previewPhase != null)) }
                 AppBackground(animated=previewPhase != null, modifier=Modifier.fillMaxSize(), previewPhaseSeconds=previewPhase, holidayClock=holidayClock)
-                Column(Modifier.fillMaxSize().padding(horizontal=20.dp, vertical=14.dp)) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets(bottom=bottomInsetDp.dp)).padding(horizontal=20.dp, vertical=14.dp)) {
                     AppTopBar(connected=state is ConnectionState.Connected, onAddClick={})
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (tab == AppTab.HOME) {
-                        HomeModuleLayout(heroBottom, Modifier.fillMaxSize(), holidayClock, hero = {
+                        HomeModuleLayout(heroBottom, Modifier.fillMaxSize(), holidayClock, listState=if(scrollToEnd) rememberLazyListState(initialFirstVisibleItemIndex=1,initialFirstVisibleItemScrollOffset=10000) else rememberLazyListState(), hero = {
                             ConnectSlab(state, nodes[0].displayName, if (state is ConnectionState.Connected) "192.0.2.1" else null, if (state is ConnectionState.Connected) System.currentTimeMillis()-112000L else null, {}, protocol="VLESS · REALITY", pingMs=48, pingMeasured=true, docked=heroBottom)
                         }) {
                             item { SubscriptionCard(Subscription(id="sample-sub", name="Life VPN", url="https://example.invalid/sub", usedBytes=12L*1024*1024*1024,totalBytes=100L*1024*1024*1024), nodes.size,false,{},{},{}) }
@@ -298,3 +298,8 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
 
 @Preview(name="Corner motion 19",widthDp=390,heightDp=80,showBackground=true)
 @Composable private fun NavCorner19()=NavWaveFixture(4.000000f)
+
+@Preview(name="Gesture nav inset 24dp",widthDp=320,heightDp=740,fontScale=1.3f,showBackground=true)
+@Composable private fun HomeDockGestureInset()=GlassFixture(Palette.holiday,heroBottom=true,bottomInsetDp=24,scrollToEnd=true,previewPhase=8.0)
+@Preview(name="Three button nav inset 48dp",widthDp=320,heightDp=740,fontScale=1.3f,showBackground=true)
+@Composable private fun HomeDockThreeButtonInset()=GlassFixture(Palette.holiday,heroBottom=true,bottomInsetDp=48,scrollToEnd=true,previewPhase=8.0)

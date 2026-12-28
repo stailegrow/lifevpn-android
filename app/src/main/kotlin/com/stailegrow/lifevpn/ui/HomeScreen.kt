@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -194,10 +195,10 @@ internal fun HomeModuleLayout(
     modifier: Modifier = Modifier,
     holidayClock: State<HolidayClock>? = null,
     beforeHero: LazyListScope.() -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
     hero: @Composable () -> Unit,
     content: LazyListScope.() -> Unit,
 ) {
-    val listState = rememberLazyListState()
     BoxWithConstraints(modifier.fillMaxSize()) {
         val dockMaximum = maxDockedHeroHeight(maxHeight.value).dp
         val treeAtTop = heroAtBottom && LocalPalette.current.id == "holiday" && !LocalOpaqueGlass.current

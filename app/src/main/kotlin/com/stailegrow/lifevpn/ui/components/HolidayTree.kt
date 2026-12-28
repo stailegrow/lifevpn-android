@@ -32,10 +32,10 @@ import kotlin.math.cos
 /** Sole clock source is AppBackground; Canvas reads it without rebuilding Home. */
 data class HolidayClock(val phaseSeconds:Double=0.0,val active:Boolean=false)
 internal data class TreeFit(val width:Float,val height:Float)
-internal fun fitHolidayTree(freeHeight:Float,width:Float,canScroll:Boolean):TreeFit? {
+internal fun fitHolidayTree(freeHeight:Float,width:Float,canScroll:Boolean,minHeight:Float=84f):TreeFit? {
     if(canScroll)return null
     val height=minOf(freeHeight-20f,170f,(width-24f)*738f/512f)
-    if(height<84f)return null
+    if(height<minHeight)return null
     return TreeFit(height*512f/738f,height)
 }
 internal fun treeGlow(phase:Double,offset:Double,maximum:Float):Float =
@@ -52,7 +52,7 @@ fun HolidayTreeFreeSpace(list:LazyListState,clock:State<HolidayClock>?,modifier:
         if(last==null || last.index!=layout.totalItemsCount-1 || layout.totalItemsCount==0)null
         else with(density) {
             val free = if(atTop) (layout.visibleItemsInfo.first().offset-layout.viewportStartOffset) else (layout.viewportEndOffset-last.offset-last.size)
-            fitHolidayTree(free.toDp().value,layout.viewportSize.width.toDp().value,list.canScrollForward||list.canScrollBackward)
+            fitHolidayTree(free.toDp().value,layout.viewportSize.width.toDp().value,list.canScrollForward||list.canScrollBackward,minHeight=if(atTop)72f else 84f)
         }
     } }
     val geometry=fit?:return
@@ -79,7 +79,7 @@ fun HolidayTreeFreeSpace(list:LazyListState,clock:State<HolidayClock>?,modifier:
  * It is never a measured list item: no added scroll range. When there is not
  * enough existing space, list arrangement is unchanged and the tree is hidden. */
 internal fun holidayTopOffset(free:Float,width:Float):Float =
-    fitHolidayTree(free+4f,width,false)?.let { it.height+16f } ?: 0f
+    fitHolidayTree(free+4f,width,false,minHeight=72f)?.let { it.height+16f } ?: 0f
 private data class TreeLight(val x:Float,val y:Float,val color:Color,val radius:Float,val phase:Double,val maximum:Float=.42f)
 // Exact normalized points from the shared holiday-tree-lights.json manifest.
 private val gold=Color(0xFFFFE291);private val red=Color(0xFFFF6970)

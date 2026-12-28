@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BottomNavTest {
+    @Test fun enlargedBarAndGlyphPreserveInteriorMidpointAndHitTargetHeight() {
+        assertEquals(68f,NAV_HEIGHT_DP,0f)
+        assertEquals(26f,NAV_ICON_DP,0f)
+        for(i in 0..100) {
+            val lift=i/100f
+            assertEquals((37f-7f*lift)*NAV_SCALE,navIconTop(lift)+NAV_ICON_DP/2f,.001f)
+            assertTrue(navIconTop(lift)>0f && navIconTop(lift)+NAV_ICON_DP<NAV_HEIGHT_DP)
+        }
+        assertTrue(NAV_HEIGHT_DP>=48f)
+    }
+
     @Test fun fixedRoundedShouldersMirrorAndKeepContinuousTangents() {
         for (width in listOf(280f,350f,640f)) for (step in 0..40) {
             val center=navCenter(width,step/10f,5);val mirrored=width-center;val half=waveHalfWidth(width)

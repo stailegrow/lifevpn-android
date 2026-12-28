@@ -40,6 +40,11 @@ enum class AppTab(val labelRU: String, val labelEN: String) {
     SETTINGS("НАСТРОЙКИ", "SETTINGS"),
 }
 
+internal const val NAV_HEIGHT_DP = 68f
+internal const val NAV_SCALE = NAV_HEIGHT_DP / 58f
+internal const val NAV_ICON_DP = 26f
+internal fun navIconTop(liftFraction:Float):Float = (37f - 7f*liftFraction.coerceIn(0f,1f))*NAV_SCALE - NAV_ICON_DP/2f
+
 internal fun tabProximity(index: Int, position: Float): Float = (1f - abs(index - position)).coerceIn(0f, 1f)
 internal fun navCenter(width: Float, position: Float, count: Int): Float = width * (position.coerceIn(0f, count - 1f) + .5f) / count
 internal fun waveHalfWidth(width: Float): Float = min(width / AppTab.entries.size * .40f, 29f)
@@ -98,15 +103,15 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
     val opaque = LocalOpaqueGlass.current
     val tabs = AppTab.entries
     val effectivePosition = if (opaque) selected.ordinal.toFloat() else position.coerceIn(0f, tabs.lastIndex.toFloat())
-    BoxWithConstraints(modifier.fillMaxWidth().height(58.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(NAV_HEIGHT_DP.dp)) {
         val widthDp = maxWidth.value
         Canvas(Modifier.matchParentSize()) {
-            val edge = 1.dp.toPx()
-            val left = 2.dp.toPx(); val right = size.width - left; val bottom = size.height - 2.dp.toPx()
-            val top = 18.dp.toPx(); val peak = 4.dp.toPx()
+            val edge = NAV_SCALE.dp.toPx()
+            val left = (2f*NAV_SCALE).dp.toPx(); val right = size.width - left; val bottom = size.height - (2f*NAV_SCALE).dp.toPx()
+            val top = (18f*NAV_SCALE).dp.toPx(); val peak = (4f*NAV_SCALE).dp.toPx()
             val center = navCenter(size.width, effectivePosition, tabs.size)
             val half = waveHalfWidth(widthDp).dp.toPx()
-            val radius = min(19.dp.toPx(), (bottom - top) / 2f)
+            val radius = min((19f*NAV_SCALE).dp.toPx(), (bottom - top) / 2f)
             val waveHeight = top - peak
             // The moving raised contour is lifted from a fixed rounded capsule,
             // including the two shoulder arcs. Each interval is a cubic Hermite
@@ -144,8 +149,8 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
                 palette.glassFill(opaque).copy(alpha = if (opaque) 1f else if (palette.isDark) .34f else .45f),
             )))
             if (!opaque) clipPath(contour) {
-                val glowCenter = Offset(center, 28.dp.toPx())
-                drawCircle(brush = Brush.radialGradient(listOf(palette.accent.copy(alpha = .36f), palette.accent.copy(alpha = .10f), Color.Transparent), center = glowCenter, radius = 38.dp.toPx()), radius = 38.dp.toPx(), center = glowCenter)
+                val glowCenter = Offset(center, (28f*NAV_SCALE).dp.toPx())
+                drawCircle(brush = Brush.radialGradient(listOf(palette.accent.copy(alpha = .36f), palette.accent.copy(alpha = .10f), Color.Transparent), center = glowCenter, radius = (38f*NAV_SCALE).dp.toPx()), radius = (38f*NAV_SCALE).dp.toPx(), center = glowCenter)
             }
             drawPath(contour, color = palette.glassEdge, style = Stroke(edge))
             // Closed contour eliminates terminal caps. The illuminated upper
@@ -154,10 +159,10 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
             val strokeJoin = androidx.compose.ui.graphics.StrokeJoin.Round
             fun lightBrush(color:Color)=Brush.verticalGradient(0f to color, .48f to color, .72f to color.copy(alpha=0f), 1f to Color.Transparent)
             if (!opaque) {
-                drawPath(contour, brush=lightBrush(palette.accent.copy(alpha = .17f)), style = Stroke(7.dp.toPx(), join = strokeJoin))
-                drawPath(contour, brush=lightBrush(palette.accent.copy(alpha = .36f)), style = Stroke(3.2.dp.toPx(), join = strokeJoin))
+                drawPath(contour, brush=lightBrush(palette.accent.copy(alpha = .17f)), style = Stroke((7f*NAV_SCALE).dp.toPx(), join = strokeJoin))
+                drawPath(contour, brush=lightBrush(palette.accent.copy(alpha = .36f)), style = Stroke((3.2f*NAV_SCALE).dp.toPx(), join = strokeJoin))
             }
-            drawPath(contour, brush=lightBrush(if (opaque) palette.textPrimary else neon), style = Stroke(1.45.dp.toPx(), join = strokeJoin))
+            drawPath(contour, brush=lightBrush(if (opaque) palette.textPrimary else neon), style = Stroke((1.45f*NAV_SCALE).dp.toPx(), join = strokeJoin))
         }
         Row(Modifier.fillMaxSize().selectableGroup()) {
             tabs.forEachIndexed { index, tab ->
@@ -168,17 +173,17 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
                 val color = lerp(restingColor, activeColor, proximity)
                 Box(Modifier.weight(1f).fillMaxHeight().selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(tab) })
                     .semantics { contentDescription = L.t(tab.labelRU, tab.labelEN) }) {
-                    // Exact interior midpoint: resting center=37dp, crest center=30dp.
+                    // Exact scaled interior midpoint, preserve the approved drop centering.
                     // Every icon derives its lift from the same moving Bezier contour.
                     val d = navCenter(widthDp,index.toFloat(),tabs.size) - navCenter(widthDp,effectivePosition,tabs.size)
-                    val lift = 7f * waveLiftFraction(d, waveHalfWidth(widthDp))
-                    Box(Modifier.align(Alignment.TopCenter).offset(y = (26f - lift).dp)) {
+                    val lift = waveLiftFraction(d, waveHalfWidth(widthDp))
+                    Box(Modifier.align(Alignment.TopCenter).offset(y = navIconTop(lift).dp)) {
                         when (tab) {
-                            AppTab.HOME -> HomeIcon(color)
-                            AppTab.SERVERS -> ServersIcon(color)
-                            AppTab.STATS -> StatsIcon(color)
-                            AppTab.LOGS -> LogsIcon(color)
-                            AppTab.SETTINGS -> SettingsIcon(color)
+                            AppTab.HOME -> HomeIcon(color,Modifier.size(NAV_ICON_DP.dp))
+                            AppTab.SERVERS -> ServersIcon(color,Modifier.size(NAV_ICON_DP.dp))
+                            AppTab.STATS -> StatsIcon(color,Modifier.size(NAV_ICON_DP.dp))
+                            AppTab.LOGS -> LogsIcon(color,Modifier.size(NAV_ICON_DP.dp))
+                            AppTab.SETTINGS -> SettingsIcon(color,Modifier.size(NAV_ICON_DP.dp))
                         }
                     }
                 }
