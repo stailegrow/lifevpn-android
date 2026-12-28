@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.stailegrow.lifevpn.core.ConnectionState
 import com.stailegrow.lifevpn.model.ProxyConfig
 import com.stailegrow.lifevpn.model.Security
@@ -418,3 +419,102 @@ private class RenderPressSource(held:Boolean,cancelled:Boolean=false):MutableInt
 @Composable private fun RoundCenterUp()=PressNavFixture(2f,false,AppTab.STATS,AppTab.STATS)
 @Preview(name="Center tab cancel",widthDp=390,heightDp=90,showBackground=true)
 @Composable private fun RoundCenterCancel()=PressNavFixture(2f,false,AppTab.STATS,AppTab.STATS,true)
+
+/** Both candidates are actual production Compose Surface instances, with
+ * identical palette, spring phase, glyph and background; only radius or spacing varies. */
+@Composable private fun CompareNavFixture(phase:Float,held:Boolean=false) {
+    LifeVpnPaletteTheme(Palette.holiday) {
+        Surface(color=Palette.holiday.background,modifier=Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().padding(horizontal=20.dp)) {
+                val left=remember(held){mapOf(AppTab.SETTINGS to RenderPressSource(held))}
+                androidx.compose.material3.Text("A · Радиус 24 dp",color=Palette.holiday.textPrimary,modifier=Modifier.padding(top=2.dp,bottom=2.dp),fontSize=12.sp)
+                Box(Modifier.fillMaxWidth().height(78.dp)) {
+                    AppBackground(false,Modifier.fillMaxSize())
+                    BottomNavSurface(if(held)AppTab.HOME else AppTab.SETTINGS,{},phase,Modifier.align(androidx.compose.ui.Alignment.Center),testInteractions=left,geometry=NavGeometry.SMALLER_CIRCLE)
+                }
+                val right=remember(held){mapOf(AppTab.SETTINGS to RenderPressSource(held))}
+                androidx.compose.material3.Text("B · Иконки ближе",color=Palette.holiday.textPrimary,modifier=Modifier.padding(top=2.dp,bottom=2.dp),fontSize=12.sp)
+                Box(Modifier.fillMaxWidth().height(78.dp)) {
+                    AppBackground(false,Modifier.fillMaxSize())
+                    BottomNavSurface(if(held)AppTab.HOME else AppTab.SETTINGS,{},phase,Modifier.align(androidx.compose.ui.Alignment.Center),testInteractions=right,geometry=NavGeometry.CLOSER_ICONS)
+                }
+            }
+        }
+    }
+}
+@Preview(name="Compare held",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareHeld()=CompareNavFixture(0f,true)
+@Preview(name="Compare home",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareHome()=CompareNavFixture(0f)
+@Preview(name="Compare center",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareCenter()=CompareNavFixture(2f)
+@Preview(name="Compare end",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareEnd()=CompareNavFixture(4f)
+@Preview(name="Compare narrow",widthDp=320,heightDp=230,fontScale=1.3f,showBackground=true)
+@Composable private fun CompareNarrow()=CompareNavFixture(0f)
+
+@Preview(name="Compare motion 00",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion00()=CompareNavFixture(0.000000f)
+
+@Preview(name="Compare motion 01",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion01()=CompareNavFixture(0.278333f)
+
+@Preview(name="Compare motion 02",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion02()=CompareNavFixture(0.849709f)
+
+@Preview(name="Compare motion 03",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion03()=CompareNavFixture(1.475643f)
+
+@Preview(name="Compare motion 04",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion04()=CompareNavFixture(2.048432f)
+
+@Preview(name="Compare motion 05",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion05()=CompareNavFixture(2.528916f)
+
+@Preview(name="Compare motion 06",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion06()=CompareNavFixture(2.911746f)
+
+@Preview(name="Compare motion 07",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion07()=CompareNavFixture(3.206553f)
+
+@Preview(name="Compare motion 08",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion08()=CompareNavFixture(3.428144f)
+
+@Preview(name="Compare motion 09",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion09()=CompareNavFixture(3.591713f)
+
+@Preview(name="Compare motion 10",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion10()=CompareNavFixture(3.710767f)
+
+@Preview(name="Compare motion 11",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion11()=CompareNavFixture(3.796454f)
+
+@Preview(name="Compare motion 12",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion12()=CompareNavFixture(3.857562f)
+
+@Preview(name="Compare motion 13",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion13()=CompareNavFixture(3.900809f)
+
+@Preview(name="Compare motion 14",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion14()=CompareNavFixture(3.931220f)
+
+@Preview(name="Compare motion 15",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion15()=CompareNavFixture(3.952486f)
+
+@Preview(name="Compare motion 16",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion16()=CompareNavFixture(3.967286f)
+
+@Preview(name="Compare motion 17",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion17()=CompareNavFixture(3.977543f)
+
+@Preview(name="Compare motion 18",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion18()=CompareNavFixture(3.984625f)
+
+@Preview(name="Compare motion 19",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion19()=CompareNavFixture(3.989500f)
+
+@Preview(name="Compare motion 20",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion20()=CompareNavFixture(3.992844f)
+
+@Preview(name="Compare motion 21",widthDp=390,heightDp=216,showBackground=true)
+@Composable private fun CompareMotion21()=CompareNavFixture(4.000000f)

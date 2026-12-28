@@ -51,13 +51,20 @@ internal fun navIconTop(liftFraction:Float):Float = (37f - 7f*liftFraction.coerc
 
 internal fun tabProximity(index: Int, position: Float): Float = (1f - abs(index - position)).coerceIn(0f, 1f)
 internal fun navCenter(width: Float, position: Float, count: Int): Float = width * (position.coerceIn(0f, count - 1f) + .5f) / count
+internal enum class NavGeometry { STANDARD, SMALLER_CIRCLE, CLOSER_ICONS }
+internal fun navGeometryInset(width:Float,geometry:NavGeometry):Float =
+    if(geometry==NavGeometry.CLOSER_ICONS) min(14f,((width-AppTab.entries.size*48f)/2f).coerceAtLeast(0f)) else 0f
+internal fun navGeometryCenter(width:Float,position:Float,geometry:NavGeometry):Float {
+    val inset=navGeometryInset(width,geometry)
+    return inset+navCenter(width-2f*inset,position,AppTab.entries.size)
+}
 // The reference markup is a true circle around the active icon. Keep its
 // center exactly on the glyph center, with 11dp clearance around a 30dp glyph.
 internal const val NAV_CIRCLE_CENTER_Y = 30f * NAV_SCALE
 internal const val NAV_TOP_DP = 18f * NAV_SCALE
 internal const val NAV_BLEND_DP = 8f
-internal fun navCircleBlend(width:Float):Float = min(NAV_BLEND_DP,(NAV_TOP_DP-NAV_CIRCLE_CENTER_Y+navCircleRadius(width))*.85f)
-internal fun navCircleRadius(width:Float):Float = min(26f,(width/AppTab.entries.size/2f-5.5f).coerceAtLeast(18f))
+internal fun navCircleBlend(width:Float,geometry:NavGeometry=NavGeometry.STANDARD):Float = min(NAV_BLEND_DP,(NAV_TOP_DP-NAV_CIRCLE_CENTER_Y+navCircleRadius(width,geometry))*.85f)
+internal fun navCircleRadius(width:Float,geometry:NavGeometry=NavGeometry.STANDARD):Float = min(if(geometry==NavGeometry.SMALLER_CIRCLE)24f else 26f,(width/AppTab.entries.size/2f-5.5f).coerceAtLeast(18f))
 internal data class UpperProfile(val y:Float,val dy:Float)
 /** Smooth union of a real circular silhouette and the existing rounded glass
  * capsule. Outside the small tangent blend zone the curve IS the true circle
@@ -75,17 +82,17 @@ internal fun navCircleUpper(baseY:Float,baseDy:Float,dx:Float,distance:Float,cir
     return if(baseY<=y) UpperProfile(baseY-extra,(1f-w)*baseDy+w*circleDy)
         else UpperProfile(y-extra,(1f-w)*circleDy+w*baseDy)
 }
-internal fun navIconLift(distance:Float,width:Float):Float {
-    val radius=navCircleRadius(width)
+internal fun navIconLift(distance:Float,width:Float,geometry:NavGeometry=NavGeometry.STANDARD):Float {
+    val radius=navCircleRadius(width,geometry)
     val crest=NAV_CIRCLE_CENTER_Y-radius
-    val upper=navCircleUpper(NAV_TOP_DP,0f,1f,distance,radius,NAV_CIRCLE_CENTER_Y,navCircleBlend(width)).y
+    val upper=navCircleUpper(NAV_TOP_DP,0f,1f,distance,radius,NAV_CIRCLE_CENTER_Y,navCircleBlend(width,geometry)).y
     return ((NAV_TOP_DP-upper)/(NAV_TOP_DP-crest)).coerceIn(0f,1f)
 }
 
 internal data class NavPoint(val x:Float,val y:Float,val dx:Float,val dy:Float)
 /** Fixed circular capsule shoulders are smoothly united with the moving true
  * circle, preserving the vertical tangent at the extreme outer edge. */
-internal fun navShoulderPoint(left: Float,right: Float,top:Float,radius:Float,center:Float,circleRadius:Float,circleY:Float,blend:Float,t:Float,rightSide:Boolean): NavPoint {
+internal fun navShoulderPoint(left: Float,right: Float,top:Float,radius:Float,center:Float,circleRadius:Float,circleY:Float,blend:Float,t:Float,rightSide:Boolean,firstCenter:Float=(left+right)*.1f): NavPoint {
     // Use one mirrored left construction for both endpoints. At the extreme
     // selected tab replace the intersection shoulder with a single tangent
     // cubic: no two arcs meet to make a perceptible indentation. Fade back to
@@ -101,7 +108,7 @@ internal fun navShoulderPoint(left: Float,right: Float,top:Float,radius:Float,ce
         val upper=navCircleUpper(y,dy,dx,x-c,circleRadius,circleY,blend)
         return NavPoint(x,upper.y,dx,upper.dy)
     }
-    val q=((c-totalWidth*.1f)/(totalWidth*.075f)).coerceIn(0f,1f)
+    val q=((c-firstCenter)/(totalWidth*.075f)).coerceIn(0f,1f)
     val weight=1f-q*q*(3f-2f*q)
     val raw=ordinary(u)
     val result=if(weight<=0f)raw else {
@@ -134,7 +141,7 @@ fun BottomNav(selected: AppTab, onSelect: (AppTab) -> Unit, modifier: Modifier =
 
 /** Deterministic phase also allows actual Compose host rendering of transitions. */
 @Composable
-internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, position: Float, modifier: Modifier = Modifier, testInteractions: Map<AppTab, MutableInteractionSource>? = null) {
+internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, position: Float, modifier: Modifier = Modifier, testInteractions: Map<AppTab, MutableInteractionSource>? = null, geometry:NavGeometry=NavGeometry.STANDARD) {
     val palette = LocalPalette.current
     val opaque = LocalOpaqueGlass.current
     val tabs = AppTab.entries
@@ -145,10 +152,11 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
             val edge = NAV_SCALE.dp.toPx()
             val left = (2f*NAV_SCALE).dp.toPx(); val right = size.width - left; val bottom = size.height - (2f*NAV_SCALE).dp.toPx()
             val top = NAV_TOP_DP.dp.toPx()
-            val center = navCenter(size.width, effectivePosition, tabs.size)
-            val circleRadius = navCircleRadius(widthDp).dp.toPx()
+            val center = navGeometryCenter(widthDp,effectivePosition,geometry).dp.toPx()
+            val circleRadius = navCircleRadius(widthDp,geometry).dp.toPx()
             val circleY = NAV_CIRCLE_CENTER_Y.dp.toPx()
-            val blend = navCircleBlend(widthDp).dp.toPx()
+            val blend = navCircleBlend(widthDp,geometry).dp.toPx()
+            val firstCenter=navGeometryCenter(widthDp,0f,geometry).dp.toPx()
             val radius = min((19f*NAV_SCALE).dp.toPx(), (bottom - top) / 2f)
             // The moving raised contour is lifted from a fixed rounded capsule,
             // including the two shoulder arcs. Each interval is a cubic Hermite
@@ -163,15 +171,15 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
                         a=b
                     }
                 }
-                val first=navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,0f,false)
+                val first=navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,0f,false,firstCenter)
                 moveTo(first.x,first.y)
-                append(12){ navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,it,false) }
+                append(12){ navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,it,false,firstCenter) }
                 val startX=left+radius; val endX=right-radius; val span=endX-startX
                 append(ceil(span/4.dp.toPx()).toInt().coerceAtLeast(1)){ t ->
                     val x=startX+span*t; val upper=navCircleUpper(top,0f,span,x-center,circleRadius,circleY,blend)
                     NavPoint(x,upper.y,span,upper.dy)
                 }
-                append(12){ navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,it,true) }
+                append(12){ navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,it,true,firstCenter) }
             }
             val contour = Path().apply {
                 upper(this)
@@ -201,7 +209,7 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
             }
             drawPath(contour, brush=lightBrush(if (opaque) palette.textPrimary else neon), style = Stroke((1.45f*NAV_SCALE).dp.toPx(), join = strokeJoin))
         }
-        Row(Modifier.fillMaxSize().selectableGroup()) {
+        Row(Modifier.fillMaxSize().padding(horizontal=navGeometryInset(widthDp,geometry).dp).selectableGroup()) {
             tabs.forEachIndexed { index, tab ->
                 val isSelected = tab == selected
                 val proximity = tabProximity(index, effectivePosition)
@@ -217,8 +225,8 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
                     .semantics { contentDescription = L.t(tab.labelRU, tab.labelEN) }) {
                     // Exact scaled interior midpoint, preserve the approved drop centering.
                     // Every icon derives its lift from the same moving Bezier contour.
-                    val d = navCenter(widthDp,index.toFloat(),tabs.size) - navCenter(widthDp,effectivePosition,tabs.size)
-                    val lift = navIconLift(d,widthDp)
+                    val d = navGeometryCenter(widthDp,index.toFloat(),geometry) - navGeometryCenter(widthDp,effectivePosition,geometry)
+                    val lift = navIconLift(d,widthDp,geometry)
                     Box(Modifier.align(Alignment.TopCenter).offset(y = navIconTop(lift).dp)) {
                         when (tab) {
                             AppTab.HOME -> HomeIcon(color,Modifier.size(NAV_ICON_DP.dp))

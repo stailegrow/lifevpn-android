@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BottomNavTest {
+    @Test fun comparisonGeometryKeepsHitTargetsAndCircleAligned() {
+        for(width in listOf(280f,350f,640f)) for(geometry in NavGeometry.entries) {
+            val inset=navGeometryInset(width,geometry)
+            val spacing=(width-2f*inset)/5f
+            assertTrue(spacing>=48f)
+            assertEquals(width/2f,navGeometryCenter(width,2f,geometry),.001f)
+            for(i in 0..3)assertEquals(spacing,navGeometryCenter(width,i+1f,geometry)-navGeometryCenter(width,i.toFloat(),geometry),.001f)
+            assertEquals(1f,navIconLift(0f,width,geometry),.001f)
+            assertEquals(navGeometryCenter(width,0f,geometry),width-navGeometryCenter(width,4f,geometry),.001f)
+        }
+        assertEquals(24f,navCircleRadius(350f,NavGeometry.SMALLER_CIRCLE),.001f)
+        assertEquals(26f,navCircleRadius(350f,NavGeometry.CLOSER_ICONS),.001f)
+        assertTrue(navGeometryCenter(350f,0f,NavGeometry.CLOSER_ICONS)>navGeometryCenter(350f,0f,NavGeometry.STANDARD))
+    }
+
     @Test fun enlargedBarAndGlyphPreserveInteriorMidpointAndHitTargetHeight() {
         assertEquals(72f,NAV_HEIGHT_DP,0f)
         assertEquals(30f,NAV_ICON_DP,0f)
