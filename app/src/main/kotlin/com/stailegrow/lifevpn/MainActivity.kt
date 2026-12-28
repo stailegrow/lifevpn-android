@@ -280,7 +280,7 @@ private fun AppRoot(onToggle: (ProxyConfig) -> Unit, foldFeature: FoldingFeature
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Box(Modifier.fillMaxSize().onGloballyPositioned { safeOrigin = it.positionInWindow() }) {
                     CompositionLocalProvider(LocalAdaptiveFold provides foldGap) {
-                        AdaptiveAppFrame(tab, { tabName = it.name }, connected, { addDialogOpen = true }, fold=foldGap) {
+                        AdaptiveAppFrame(tab, { tabName = it.name }, connected, { addDialogOpen = true }, fold=foldGap,holidayClock=holidayClock) {
                             screenState.SaveableStateProvider(tab.name) {
                                 when (tab) {
                                     AppTab.HOME -> HomeScreen(onToggle = onToggle, modifier = Modifier.fillMaxSize(), holidayClock = holidayClock)

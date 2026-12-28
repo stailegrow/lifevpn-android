@@ -31,12 +31,16 @@ import com.stailegrow.lifevpn.ui.theme.LocalPalette
  */
 @Composable
 fun TrafficCard(modifier: Modifier = Modifier) {
-    val palette = LocalPalette.current
     val connectionState by ConnectionManager.state.collectAsState()
     val traffic by SessionTraffic.traffic.collectAsState()
     val subscriptions by ServerStore.subscriptions.collectAsState()
-    val connected = connectionState is ConnectionState.Connected
+    TrafficCardContent(connectionState is ConnectionState.Connected,traffic,subscriptions,modifier)
+}
 
+/** Presentational component also used by the synthetic tablet QA fixture. */
+@Composable
+internal fun TrafficCardContent(connected:Boolean,traffic:SessionTraffic.Snapshot,subscriptions:List<Subscription>,modifier:Modifier=Modifier) {
+    val palette=LocalPalette.current
     HudCard(title = L.t("Трафик", "Traffic"), modifier = modifier) {
         if (connected) {
             BigValue(Subscription.formatBytes(traffic.total), L.t("за сессию", "this session"))

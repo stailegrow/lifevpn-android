@@ -72,8 +72,50 @@ fun SubscriptionCard(
     var renameOpen by remember { mutableStateOf(false) }
 
     HudCard(title = L.t("Подписка", "Subscription"), modifier = modifier, emphasizedModule = emphasizedModule) {
+        if(LocalScreenPresentation.current.legacyPhone) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = subscription.displayName,
+                style = HudType.heading(16.sp),
+                color = palette.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "✎",
+                color = palette.textSecondary,
+                style = HudType.body(16.sp),
+                modifier = Modifier.clickable { renameOpen = true }.padding(6.dp),
+            )
+            Text(
+                text = if (isRefreshing) "…" else "⟳",
+                color = palette.accent,
+                style = HudType.body(16.sp),
+                modifier = Modifier.clickable(enabled = !isRefreshing, onClick = onRefresh).padding(6.dp),
+            )
+            Box {
+                Text(
+                    text = "⋯",
+                    color = palette.textSecondary,
+                    style = HudType.body(16.sp),
+                    modifier = Modifier.clickable { menuOpen = true }.padding(6.dp),
+                )
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (isRefreshing) L.t("Обновляется…", "Updating…") else L.t("Обновить", "Refresh")) },
+                        enabled = !isRefreshing,
+                        onClick = { menuOpen = false; onRefresh() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(L.t("Удалить подписку", "Delete subscription")) },
+                        onClick = { menuOpen = false; onDelete() },
+                    )
+                }
+            }
+        }
+
+        } else {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val compact=maxWidth<(if(LocalDensity.current.fontScale>=1.3f)320.dp else 250.dp)
+            val compact=maxWidth<(if(LocalDensity.current.fontScale>=1.3f)285.dp else 212.dp)
             @Composable fun actions() {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     CardIconAction("✎",L.t("Переименовать подписку","Rename subscription"),palette.textSecondary){ renameOpen=true }
@@ -99,6 +141,8 @@ fun SubscriptionCard(
                     actions()
                 }
             }
+        }
+
         }
 
         subscription.announce?.takeIf { it.isNotBlank() }?.let {
@@ -220,12 +264,13 @@ fun ServersCard(
                 color = palette.textSecondary,
             )
             if (onPingAll != null) {
-                CardIconAction(if(isPinging)"…" else "⟳",L.t("Замерить задержку","Measure latency"),palette.accent,enabled=!isPinging,onClick=onPingAll)
+                if(LocalScreenPresentation.current.legacyPhone)Text(if(isPinging)"…" else "⟳",color=palette.accent,style=HudType.body(16.sp),modifier=Modifier.clickable(enabled=!isPinging,onClick=onPingAll).padding(4.dp))
+                else CardIconAction(if(isPinging)"…" else "⟳",L.t("Замерить задержку","Measure latency"),palette.accent,enabled=!isPinging,onClick=onPingAll)
             }
         }
 
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = if(maxWidth >= (if(LocalDensity.current.fontScale>=1.3f) 760.dp else 620.dp)) 2 else 1
+            val columns = if(!LocalScreenPresentation.current.legacyPhone && maxWidth >= (if(LocalDensity.current.fontScale>=1.3f) 760.dp else 620.dp)) 2 else 1
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 servers.withIndex().toList().chunked(columns).forEach { group ->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -251,7 +296,6 @@ fun ServersCard(
  */
 @Composable
 fun SpeedCard(modifier: Modifier = Modifier) {
-    val palette = LocalPalette.current
     val scope = rememberCoroutineScope()
     val connectionState by ConnectionManager.state.collectAsState()
     val connected = connectionState is ConnectionState.Connected
@@ -259,10 +303,6 @@ fun SpeedCard(modifier: Modifier = Modifier) {
     var isTesting by remember { mutableStateOf(false) }
     var resultMbps by remember { mutableStateOf<Double?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val shape = cutRect(16.dp)
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-
     fun runTest() {
         if (isTesting) return
         isTesting = true
@@ -279,6 +319,16 @@ fun SpeedCard(modifier: Modifier = Modifier) {
         }
     }
 
+    SpeedCardContent(connected,isTesting,resultMbps,error,::runTest,modifier)
+}
+
+/** Existing speed-test surface only. No action runs until its button is pressed. */
+@Composable
+internal fun SpeedCardContent(connected:Boolean,isTesting:Boolean,resultMbps:Double?,error:String?,onTest:()->Unit,modifier:Modifier=Modifier) {
+    val palette=LocalPalette.current
+    val shape=cutRect(16.dp)
+    val interaction=remember{MutableInteractionSource()}
+    val pressed by interaction.collectIsPressedAsState()
     HudCard(title = L.t("Скорость", "Speed"), modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
@@ -303,7 +353,7 @@ fun SpeedCard(modifier: Modifier = Modifier) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .lifeButtonSurface(shape, palette.accent.copy(alpha = 0.14f), accented = true, pressed = pressed)
-                    .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = !isTesting) { runTest() }
+                    .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = !isTesting, onClick=onTest)
                     .padding(horizontal = 16.dp, vertical = 9.dp),
             ) {
                 Text(

@@ -1,6 +1,7 @@
 package com.stailegrow.lifevpn.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,6 +57,7 @@ import kotlin.math.sin
 @Composable
 fun AppTopBar(connected: Boolean, onAddClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
+    val compact=LocalScreenPresentation.current.cover
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -63,17 +65,18 @@ fun AppTopBar(connected: Boolean, onAddClick: () -> Unit, modifier: Modifier = M
     ) {
         AppMark(palette = palette, modifier = Modifier.size(20.dp))
         Spacer(modifier = Modifier.width(9.dp))
-        Text(text = "Life VPN", style = HudType.wordmark(18.sp), color = palette.textPrimary,
-            maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
+        Text(text = "Life VPN", style = HudType.wordmark(if(compact)16.sp else 18.sp), color = palette.textPrimary)
 
-        SecureBadge(connected = connected)
-        Spacer(modifier = Modifier.width(8.dp))
-        AddButton(onClick = onAddClick)
+        Spacer(modifier = Modifier.weight(1f))
+
+        SecureBadge(connected = connected,compact=compact)
+        Spacer(modifier = Modifier.width(if(compact)4.dp else 8.dp))
+        AddButton(onClick = onAddClick,compact=compact)
     }
 }
 
 @Composable
-private fun SecureBadge(connected: Boolean) {
+private fun SecureBadge(connected: Boolean,compact:Boolean=false) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(50)
     val dotColor = if (connected) palette.good else palette.textSecondary
@@ -84,7 +87,7 @@ private fun SecureBadge(connected: Boolean) {
             .clip(shape)
             .background(palette.glassFill(LocalOpaqueGlass.current))
             .border(1.dp, palette.glassEdge, shape)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = if(compact)8.dp else 12.dp, vertical = if(compact)5.dp else 7.dp),
     ) {
         Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(dotColor))
         Spacer(modifier = Modifier.width(6.dp))
@@ -97,18 +100,19 @@ private fun SecureBadge(connected: Boolean) {
 }
 
 @Composable
-private fun AddButton(onClick: () -> Unit) {
+private fun AddButton(onClick: () -> Unit,compact:Boolean=false) {
     val palette = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
 
-    Box(contentAlignment=Alignment.Center,modifier=Modifier.size(48.dp)
-        .clickable(interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
-        .semantics { contentDescription=L.t("Добавить сервер","Add server") }) {
-        Box(contentAlignment=Alignment.Center,modifier=Modifier.size(36.dp)
-            .lifeButtonSurface(CircleShape,palette.glassFill(LocalOpaqueGlass.current),accented=false,pressed=pressed)) {
-            Text(text="+",color=palette.accent,style=HudType.hero(18.sp))
-        }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(if(compact)32.dp else 36.dp)
+            .lifeButtonSurface(CircleShape, palette.glassFill(LocalOpaqueGlass.current), accented = false, pressed = pressed)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick),
+    ) {
+        Text(text = "+", color = palette.accent, style = HudType.hero(18.sp))
     }
 }
 

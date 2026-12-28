@@ -22,70 +22,97 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stailegrow.lifevpn.core.L
 import com.stailegrow.lifevpn.ui.*
-import com.stailegrow.lifevpn.ui.theme.HudType
-import com.stailegrow.lifevpn.ui.theme.LocalOpaqueGlass
-import com.stailegrow.lifevpn.ui.theme.LocalPalette
-import com.stailegrow.lifevpn.ui.theme.cutRect
+import com.stailegrow.lifevpn.ui.theme.*
 
-/** Shared production window shell. The same content lambda moves between
- * bottom/rail/book layouts rather than creating duplicate screen/store instances.
- * Safe drawing insets are consumed *outside* this frame by the activity. */
+internal val LocalScreenPresentation=staticCompositionLocalOf{ScreenPresentation()}
+
+/** Orientation-driven shell: phones/portrait keep the original touch bar;
+ * landscape is desktop-like with an integrated sidebar; actual folds have
+ * two meaningful safe panes instead of putting controls on the hinge. */
 @Composable
-internal fun AdaptiveAppFrame(
-    selected: AppTab,
-    onSelect: (AppTab) -> Unit,
-    connected: Boolean,
-    onAdd: () -> Unit,
-    modifier: Modifier = Modifier,
-    fold: FoldGap? = null,
-    content: @Composable () -> Unit,
-) {
-    // Movable content is important when crossing a breakpoint while a scroll,
-    // text field, or dialog is active. The lambda always reads current state.
+internal fun AdaptiveAppFrame(selected:AppTab,onSelect:(AppTab)->Unit,connected:Boolean,onAdd:()->Unit,
+    modifier:Modifier=Modifier,fold:FoldGap?=null,holidayClock:State<HolidayClock>?=null,content:@Composable ()->Unit) {
     val latestContent by rememberUpdatedState(content)
-    val movable = remember { movableContentOf { latestContent() } }
+    val movable=remember{movableContentOf{latestContent()}}
+    @Composable fun screen(p:ScreenPresentation){CompositionLocalProvider(LocalScreenPresentation provides p){movable()}}
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val plan = adaptiveWindow(maxWidth.value,maxHeight.value,fold)
-        val region=plan.region
-        if(plan.nav==NavMode.BOOK) {
-            val left=plan.navigation!!
-            // No app controls span the noninteractive fold strip. In book
-            // posture the leading pane provides a full navigation sidebar.
-            Box(Modifier.offset(left.left.dp,left.top.dp).size(left.width.dp,left.height.dp)
-                .clipToBounds().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                Column(Modifier.fillMaxSize(), horizontalAlignment=Alignment.CenterHorizontally) {
-                    AppTopBar(connected,onAdd,Modifier.fillMaxWidth())
-                    Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
-                        AdaptiveRail(selected,onSelect,Modifier.widthIn(max=300.dp).fillMaxWidth(),expanded=true)
+        val plan=adaptiveWindow(maxWidth.value,maxHeight.value,fold)
+        val r=plan.region
+        when(plan.nav) {
+            NavMode.BOOK -> {
+                val l=plan.navigation!!;val gap=r.left-l.right
+                if(selected==AppTab.HOME) {
+                    Column(Modifier.fillMaxSize()) {
+                        Row(Modifier.fillMaxWidth()) {
+                            Box(Modifier.width(l.width.dp).padding(horizontal=12.dp)) { AppTopBar(connected,onAdd) }
+                            Spacer(Modifier.weight(1f))
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) { screen(ScreenPresentation(PresentationKind.BOOK,l.width,gap,r.width)) }
+                        Row(Modifier.fillMaxWidth()) {
+                            Box(Modifier.width(l.width.dp),contentAlignment=Alignment.Center) { BottomNav(selected,onSelect,Modifier.width(plan.bottomNavWidth.dp)) }
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                    Box(Modifier.offset(l.left.dp,l.top.dp).size(l.width.dp,l.height.dp).clipToBounds().padding(horizontal=12.dp,vertical=6.dp)) {
+                        Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
+                            AppTopBar(connected,onAdd)
+                            AdaptiveRail(selected,onSelect,Modifier.widthIn(max=230.dp).fillMaxWidth(),expanded=true,compact=true)
+                            Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) { SidebarHolidayTree(holidayClock) }
+                        }
+                    }
+                    Box(Modifier.offset(r.left.dp,r.top.dp).size(r.width.dp,r.height.dp).clipToBounds().padding(12.dp),contentAlignment=Alignment.TopCenter) {
+                        screen(ScreenPresentation(PresentationKind.BOOK))
                     }
                 }
             }
-            Box(Modifier.offset(region.left.dp,region.top.dp).size(region.width.dp,region.height.dp)
-                .clipToBounds().padding(horizontal=plan.contentMargin.dp,vertical=6.dp),contentAlignment=Alignment.TopCenter) {
-                Box(Modifier.widthIn(max=plan.contentWidth.dp).fillMaxWidth().fillMaxHeight()) { movable() }
+            NavMode.TABLETOP -> {
+                val t=plan.navigation!!;val gap=r.top-t.bottom
+                if(selected==AppTab.HOME) {
+                    // Header and read-only overview occupy the upper pane.
+                    // Exactly one actionable connect control is in lower pane.
+                    Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Box(Modifier.height(64.dp).widthIn(max=660.dp).fillMaxWidth().padding(horizontal=20.dp),contentAlignment=Alignment.Center) { AppTopBar(connected,onAdd) }
+                        Box(Modifier.weight(1f).fillMaxWidth()) { screen(ScreenPresentation(PresentationKind.TABLETOP,(t.height-64f).coerceAtLeast(0f),gap,(r.height-72f).coerceAtLeast(0f))) }
+                        BottomNav(selected,onSelect,Modifier.width(plan.bottomNavWidth.dp))
+                    }
+                } else {
+                    Box(Modifier.offset(t.left.dp,t.top.dp).size(t.width.dp,t.height.dp).clipToBounds(),contentAlignment=Alignment.Center) {
+                        Column(Modifier.widthIn(max=620.dp).fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                            AppTopBar(connected,onAdd)
+                            Text(L.t(selected.labelRU,selected.labelEN),style=HudType.hero(20.sp),color=LocalPalette.current.textPrimary,modifier=Modifier.padding(vertical=20.dp))
+                            BottomNav(selected,onSelect,Modifier.width(plan.bottomNavWidth.dp))
+                        }
+                    }
+                    Box(Modifier.offset(r.left.dp,r.top.dp).size(r.width.dp,r.height.dp).clipToBounds().padding(12.dp),contentAlignment=Alignment.TopCenter) {
+                        Box(Modifier.widthIn(max=620.dp).fillMaxSize()){screen(ScreenPresentation(PresentationKind.TABLETOP))}
+                    }
+                }
             }
-        } else {
-            Box(Modifier.offset(region.left.dp,region.top.dp).size(region.width.dp,region.height.dp).clipToBounds()) {
-                if(plan.nav==NavMode.RAIL) {
+            NavMode.RAIL -> {
+                Box(Modifier.offset(r.left.dp,r.top.dp).size(r.width.dp,r.height.dp).clipToBounds()) {
                     Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.width(plan.railWidth.dp).fillMaxHeight().padding(start=8.dp,end=4.dp,top=6.dp,bottom=8.dp),contentAlignment=if(region.height<500f)Alignment.Center else Alignment.TopCenter) {
-                            AdaptiveRail(selected,onSelect,Modifier.fillMaxWidth(),expanded=false,compact=region.height<500f)
+                        val expanded=plan.railWidth>=160f
+                        Box(Modifier.width(plan.railWidth.dp).fillMaxHeight().padding(start=if(expanded)12.dp else 8.dp,end=4.dp,top=12.dp,bottom=12.dp),contentAlignment=Alignment.TopCenter) {
+                            AdaptiveRail(selected,onSelect,Modifier.fillMaxWidth().fillMaxHeight(),expanded=expanded,compact=!expanded,integrated=true,holidayClock=holidayClock)
                         }
                         Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.TopCenter) {
                             Column(Modifier.widthIn(max=(plan.contentWidth+plan.contentMargin*2).dp).fillMaxSize()) {
                                 AppTopBar(connected,onAdd,Modifier.padding(horizontal=plan.contentMargin.dp))
-                                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=plan.contentMargin.dp)) { movable() }
+                                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=plan.contentMargin.dp)) { screen(ScreenPresentation(PresentationKind.LANDSCAPE)) }
                             }
                         }
                     }
-                } else {
-                    Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
-                        AppTopBar(connected,onAdd,Modifier.widthIn(max=(plan.contentWidth+plan.contentMargin*2).dp).padding(horizontal=plan.contentMargin.dp))
-                        Box(Modifier.weight(1f).widthIn(max=(plan.contentWidth+plan.contentMargin*2).dp).fillMaxWidth().padding(horizontal=plan.contentMargin.dp)) { movable() }
-                        // Exact original 3.3.2 droplet and 30dp glyph remain on
-                        // phones. On larger portraits the same rail is centered,
-                        // not stretched to the tablet's entire width.
-                        BottomNav(selected,onSelect,Modifier.width(plan.bottomNavWidth.dp))
+                }
+            }
+            NavMode.BOTTOM -> {
+                Box(Modifier.offset(r.left.dp,r.top.dp).size(r.width.dp,r.height.dp).clipToBounds()) {
+                    CompositionLocalProvider(LocalScreenPresentation provides ScreenPresentation(plan.presentation)) {
+                        Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
+                            AppTopBar(connected,onAdd,Modifier.widthIn(max=(plan.contentWidth+plan.contentMargin*2).dp).padding(horizontal=plan.contentMargin.dp))
+                            Box(Modifier.weight(1f).widthIn(max=(plan.contentWidth+plan.contentMargin*2).dp).fillMaxWidth().padding(horizontal=plan.contentMargin.dp)) { screen(ScreenPresentation(plan.presentation)) }
+                            BottomNav(selected,onSelect,Modifier.width(plan.bottomNavWidth.dp))
+                        }
                     }
                 }
             }
@@ -94,50 +121,32 @@ internal fun AdaptiveAppFrame(
 }
 
 @Composable
-private fun AdaptiveRail(selected:AppTab,onSelect:(AppTab)->Unit,modifier:Modifier=Modifier,expanded:Boolean=false,compact:Boolean=false) {
-    val palette=LocalPalette.current
-    val opaque=LocalOpaqueGlass.current
-    // Scrolling only if the viewport is unusually short (split-screen or
-    // large text); every tab remains a real >=48dp focusable target.
-    HudCard(modifier=modifier,innerPadding=PaddingValues(if(expanded) 10.dp else 4.dp)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).selectableGroup(),
-            verticalArrangement=Arrangement.spacedBy(4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-            AppTab.entries.forEach { tab ->
-                val active=tab==selected
-                val source=remember { MutableInteractionSource() }
-                val pressed by source.collectIsPressedAsState()
-                val glyph=if(active) palette.accent else palette.textSecondary
-                val shape=cutRect(16.dp)
-                val surface=if(active) palette.accent.copy(alpha=if(opaque).20f else .14f) else Color.Transparent
-                val label=L.t(tab.labelRU,tab.labelEN)
-                val target=Modifier.fillMaxWidth().heightIn(min=if(compact)56.dp else 64.dp)
-                    .then(if(active)Modifier.lifeButtonSurface(shape,surface,accented=true,pressed=pressed) else Modifier)
-                    .selectable(active,interactionSource=source,indication=null,role=Role.Tab,onClick={onSelect(tab)})
-                    .semantics { contentDescription=label }
-                if(expanded) {
-                    Row(target.padding(horizontal=8.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        RailIcon(tab,glyph)
-                        Text(label,style=HudType.label(11.sp),color=glyph,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
+private fun AdaptiveRail(selected:AppTab,onSelect:(AppTab)->Unit,modifier:Modifier=Modifier,expanded:Boolean=false,compact:Boolean=false,
+    integrated:Boolean=false,holidayClock:State<HolidayClock>?=null) {
+    val palette=LocalPalette.current;val opaque=LocalOpaqueGlass.current
+    HudCard(modifier=modifier,innerPadding=PaddingValues(if(expanded)8.dp else 4.dp)) {
+        Column(if(integrated)Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
+            val navModifier=if(integrated)Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth()
+            Box(navModifier) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).selectableGroup(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    AppTab.entries.forEach { tab ->
+                        val active=tab==selected;val source=remember{MutableInteractionSource()};val pressed by source.collectIsPressedAsState()
+                        val color=(if(active)palette.accent else palette.textSecondary).let{if(pressed)it.copy(alpha=.83f)else it}
+                        val target=Modifier.fillMaxWidth().heightIn(min=56.dp)
+                            .then(if(active)Modifier.lifeButtonSurface(cutRect(14.dp),palette.accent.copy(alpha=if(opaque).20f else .14f),accented=true,pressed=pressed)else Modifier)
+                            .selectable(active,interactionSource=source,indication=null,role=Role.Tab,onClick={onSelect(tab)})
+                            .semantics{contentDescription=L.t(tab.labelRU,tab.labelEN)}
+                        if(expanded) Row(target.padding(horizontal=6.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            RailIcon(tab,color); Text(L.t(tab.labelRU,tab.labelEN),style=HudType.label(11.sp),color=color,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
+                        } else Box(target.padding(vertical=4.dp),contentAlignment=Alignment.Center){RailIcon(tab,color)}
                     }
-                } else {
-                    Column(target.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                        RailIcon(tab,glyph)
-                        if(!compact)Text(label,style=HudType.label(8.sp),color=glyph,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)
-                    }
+                    if(integrated&&expanded)Box(Modifier.fillMaxWidth().height(170.dp),contentAlignment=Alignment.Center){SidebarHolidayTree(holidayClock)}
                 }
             }
         }
     }
 }
-
-@Composable
-private fun RailIcon(tab:AppTab,color:Color) {
+@Composable private fun RailIcon(tab:AppTab,color:Color) {
     val m=Modifier.size(30.dp)
-    when(tab) {
-        AppTab.HOME->HomeIcon(color,m)
-        AppTab.SERVERS->ServersIcon(color,m)
-        AppTab.STATS->StatsIcon(color,m)
-        AppTab.LOGS->LogsIcon(color,m)
-        AppTab.SETTINGS->SettingsIcon(color,m)
-    }
+    when(tab){AppTab.HOME->HomeIcon(color,m);AppTab.SERVERS->ServersIcon(color,m);AppTab.STATS->StatsIcon(color,m);AppTab.LOGS->LogsIcon(color,m);AppTab.SETTINGS->SettingsIcon(color,m)}
 }

@@ -3,6 +3,8 @@ package com.stailegrow.lifevpn.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -40,6 +42,10 @@ import com.stailegrow.lifevpn.core.ConnectionState
 import com.stailegrow.lifevpn.core.ServerStore
 import com.stailegrow.lifevpn.core.SettingsStore
 import com.stailegrow.lifevpn.model.ProxyConfig
+import com.stailegrow.lifevpn.model.Subscription
+import com.stailegrow.lifevpn.ui.components.LocalScreenPresentation
+import com.stailegrow.lifevpn.ui.components.ConnectionOverviewCard
+import com.stailegrow.lifevpn.ui.components.CompactConnectAction
 import com.stailegrow.lifevpn.ui.components.ConnectSlab
 import com.stailegrow.lifevpn.ui.components.HudCard
 import com.stailegrow.lifevpn.ui.components.HolidayClock
@@ -50,6 +56,7 @@ import com.stailegrow.lifevpn.ui.components.NoticeBanner
 import com.stailegrow.lifevpn.ui.components.NoticeTone
 import com.stailegrow.lifevpn.ui.components.ServersCard
 import com.stailegrow.lifevpn.ui.components.SpeedCard
+import com.stailegrow.lifevpn.ui.components.TrafficCard
 import com.stailegrow.lifevpn.ui.components.SubscriptionCard
 import com.stailegrow.lifevpn.ui.components.UpdateBanner
 import com.stailegrow.lifevpn.ui.theme.HudType
@@ -87,103 +94,48 @@ fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier, h
     val manual = remember(servers) { servers.filter { it.subscriptionID == null } }
 
     val heroAtBottom by SettingsStore.heroAtBottom.collectAsState()
-    HomeModuleLayout(heroAtBottom, modifier, holidayClock,
-        beforeHero = { item(key = "update") { UpdateBanner() } },
-        hero = {
-            ConnectSlab(
-                state = state,
-                serverName = slabServer?.displayName,
-                externalIP = externalIP,
-                connectedSinceMillis = connectedSince,
-                protocol = slabServer?.let { server -> listOf(server.kind.rawValue.uppercase(), server.security.rawValue.takeUnless { it == "none" }?.uppercase()).filterNotNull().joinToString(" · ") },
-                pingMs = slabServer?.id?.let { pings[it] },
-                pingMeasured = slabServer?.id?.let(pings::containsKey) ?: false,
-                docked = heroAtBottom,
-                onToggle = { slabServer?.let(onToggle) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
+    val protocol=slabServer?.let{server->listOf(server.kind.rawValue.uppercase(),server.security.rawValue.takeUnless{it=="none"}?.uppercase()).filterNotNull().joinToString(" · ")}
+    val ping=slabServer?.id?.let{pings[it]};val measured=slabServer?.id?.let(pings::containsKey)?:false
+    @Composable fun subCard(subscription:Subscription,nodes:List<ProxyConfig>) {
+        SubscriptionCard(subscription,nodes.size,refreshingIDs.contains(subscription.id),
+            {scope.launch{ServerStore.refresh(subscription)}},{scope.launch{ServerStore.removeSubscription(subscription.id)}},
+            {ServerStore.renameSubscription(subscription.id,it)},emphasizedModule=true)
+    }
+    @Composable fun nodeCard(nodes:List<ProxyConfig>,manualNodes:Boolean=false) {
+        if(nodes.isEmpty())return
+        ServersCard(if(manualNodes)L.t("Свои серверы","Added manually")else L.t("Узлы","Nodes"),nodes,
+            selectedID,activeServer?.id,isActiveState,pings.keys,pings,{ServerStore.select(it)},
+            if(manualNodes)({id:String->scope.launch{ServerStore.remove(setOf(id))};Unit})else null,
+            {scope.launch{ServerStore.pingAll()}},isPinging,emphasizedModule=true)
+    }
+    fun LazyListScope.notice() { routingNotice?.let { item(key="notice"){NoticeBanner(it,NoticeTone.ERROR)} } }
+    fun LazyListScope.tail() {
+        if(manual.isNotEmpty())item(key="manual"){nodeCard(manual,true)}
+        if(servers.isEmpty()&&subscriptions.isEmpty())item(key="empty") {
+            HudCard { Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
+                Text(L.t("СПИСОК ПУСТ","THE LIST IS EMPTY"),style=HudType.label(11.sp),color=palette.textSecondary)
+                Text(L.t("Нажми \"+\" в шапке и вставь ссылку узла (vless://) или подписки","Tap \"+\" in the header and paste a node link (vless://) or a subscription"),style=HudType.body(13.sp),color=palette.textSecondary,modifier=Modifier.padding(top=6.dp))
+            } }
+        }
+    }
+    HomeModuleLayout(heroAtBottom,modifier,holidayClock,
+        beforeHero={item(key="update"){UpdateBanner()}},
+        hero={ConnectSlab(state,slabServer?.displayName,externalIP,connectedSince,{slabServer?.let(onToggle)},protocol=protocol,pingMs=ping,pingMeasured=measured,docked=heroAtBottom)},
+        statusHero={ConnectionOverviewCard(state,slabServer?.displayName,externalIP,connectedSince,protocol,ping,measured)},
+        compactToggle={CompactConnectAction(state,slabServer?.displayName,{slabServer?.let(onToggle)})},
+        overviewContent={ items(subscriptions,key={"sub-"+it.id}){subscription->subCard(subscription,servers.filter{it.subscriptionID==subscription.id})} },
+        detailContent={ notice();items(subscriptions,key={"nodes-"+it.id}){subscription->nodeCard(servers.filter{it.subscriptionID==subscription.id})};tail() },
+        landscapeIntro=subscriptions.firstOrNull()?.let { sub -> @Composable { subCard(sub,servers.filter{it.subscriptionID==sub.id}) } },
+        landscapeContent={ notice();subscriptions.firstOrNull()?.let{sub->item(key="land-first-nodes"){nodeCard(servers.filter{it.subscriptionID==sub.id})}};items(subscriptions.drop(1),key={it.id}){sub->
+            val nodes=servers.filter{it.subscriptionID==sub.id};Column(verticalArrangement=Arrangement.spacedBy(12.dp)){subCard(sub,nodes);nodeCard(nodes)}
+        };tail() },
     ) {
-        routingNotice?.let { notice ->
-            item(key = "notice") {
-                NoticeBanner(text = notice, tone = NoticeTone.ERROR)
-            }
+        notice()
+        items(subscriptions,key={it.id}) { subscription ->
+            val nodes=remember(servers,subscription.id){servers.filter{it.subscriptionID==subscription.id}}
+            Column(verticalArrangement=Arrangement.spacedBy(12.dp)){subCard(subscription,nodes);nodeCard(nodes)}
         }
-
-        items(subscriptions, key = { it.id }) { subscription ->
-            val nodes = remember(servers, subscription.id) {
-                servers.filter { it.subscriptionID == subscription.id }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SubscriptionCard(
-                    subscription = subscription,
-                    nodeCount = nodes.size,
-                    isRefreshing = refreshingIDs.contains(subscription.id),
-                    onRefresh = { scope.launch { ServerStore.refresh(subscription) } },
-                    onDelete = { scope.launch { ServerStore.removeSubscription(subscription.id) } },
-                    onRename = { newName -> ServerStore.renameSubscription(subscription.id, newName) },
-                    emphasizedModule = true,
-                )
-                if (nodes.isNotEmpty()) {
-                    ServersCard(
-                        title = L.t("Узлы", "Nodes"),
-                        servers = nodes,
-                        selectedID = selectedID,
-                        activeID = activeServer?.id,
-                        isActiveState = isActiveState,
-                        measuredIDs = pings.keys,
-                        pings = pings,
-                        onSelect = { id -> ServerStore.select(id) },
-                        onDelete = null,
-                        onPingAll = { scope.launch { ServerStore.pingAll() } },
-                        isPinging = isPinging,
-                        emphasizedModule = true,
-                    )
-                }
-            }
-        }
-
-        if (manual.isNotEmpty()) {
-            item(key = "manual") {
-                ServersCard(
-                    title = L.t("Свои серверы", "Added manually"),
-                    servers = manual,
-                    selectedID = selectedID,
-                    activeID = activeServer?.id,
-                    isActiveState = isActiveState,
-                    measuredIDs = pings.keys,
-                    pings = pings,
-                    onSelect = { id -> ServerStore.select(id) },
-                    onDelete = { id -> scope.launch { ServerStore.remove(setOf(id)) } },
-                    onPingAll = { scope.launch { ServerStore.pingAll() } },
-                    isPinging = isPinging,
-                    emphasizedModule = true,
-                )
-            }
-        }
-
-        if (servers.isEmpty() && subscriptions.isEmpty()) {
-            item(key = "empty") {
-                HudCard {
-                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = L.t("СПИСОК ПУСТ", "THE LIST IS EMPTY"),
-                            style = HudType.label(11.sp),
-                            color = palette.textSecondary,
-                        )
-                        Text(
-                            text = L.t(
-                                "Нажми \"+\" в шапке и вставь ссылку узла (vless://) или подписки",
-                                "Tap \"+\" in the header and paste a node link (vless://) or a subscription",
-                            ),
-                            style = HudType.body(13.sp),
-                            color = palette.textSecondary,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                    }
-                }
-            }
-        }
+        tail()
     }
 }
 
@@ -195,75 +147,101 @@ internal fun maxDockedHeroHeight(availableHeight: Float): Float = (availableHeig
 
 @Composable
 internal fun HomeModuleLayout(
-    heroAtBottom: Boolean,
-    modifier: Modifier = Modifier,
-    holidayClock: State<HolidayClock>? = null,
-    beforeHero: LazyListScope.() -> Unit = {},
-    listState: LazyListState = rememberLazyListState(),
-    hero: @Composable () -> Unit,
-    content: LazyListScope.() -> Unit,
+    heroAtBottom:Boolean,modifier:Modifier=Modifier,holidayClock:State<HolidayClock>?=null,
+    beforeHero:LazyListScope.()->Unit={},listState:LazyListState=rememberLazyListState(),
+    hero:@Composable ()->Unit,
+    statusHero:(@Composable ()->Unit)?=null,compactToggle:(@Composable ()->Unit)?=null,
+    overviewContent:LazyListScope.()->Unit={},detailContent:(LazyListScope.()->Unit)?=null,
+    landscapeIntro:(@Composable ()->Unit)?=null,landscapeContent:(LazyListScope.()->Unit)?=null,
+    trafficModule:@Composable (Modifier)->Unit={TrafficCard(it)},speedModule:@Composable (Modifier)->Unit={SpeedCard(it)},
+    content:LazyListScope.()->Unit,
 ) {
+    val pres=LocalScreenPresentation.current
+    val overviewState=rememberLazyListState()
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val dockMaximum = maxDockedHeroHeight(maxHeight.value).dp
-        if (useSplitHome(maxWidth.value,maxHeight.value,LocalDensity.current.fontScale)) {
-            // Responsive dashboard: measured lanes, not a single enormous
-            // stretched card. Hero and node list can scroll independently.
-            val (leading, _) = homePaneWidths(maxWidth.value)
-            val overviewState = rememberLazyListState()
-            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.width(leading.dp).fillMaxHeight()) {
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        LazyColumn(state=overviewState,modifier=Modifier.fillMaxSize(),
-                            verticalArrangement=Arrangement.spacedBy(12.dp),
-                            contentPadding=PaddingValues(top=4.dp,bottom=12.dp)) {
-                            beforeHero()
-                            if(!heroAtBottom)item(key="overview-slab"){ hero() }
-                            // Ensure the decorative free-space calculation also
-                            // works with no update/notice in the overview lane.
-                            item(key="overview-free"){ Spacer(Modifier.heightIn(min=1.dp)) }
+        val dockMaximum=maxDockedHeroHeight(maxHeight.value).dp
+        val roomyPortrait=pres.kind==PresentationKind.PORTRAIT&&maxHeight>=760.dp&&maxWidth>=520.dp
+        val roomyLandscape=pres.kind==PresentationKind.LANDSCAPE&&maxHeight>=470.dp&&maxWidth>=680.dp
+        val roomyBook=pres.kind==PresentationKind.BOOK&&maxHeight>=600.dp&&pres.secondExtent>=300f
+        @Composable fun metricsRow() {
+            // Reuse real existing Stats modules, not decorative filler. Speed
+            // remains explicitly manual; traffic observes existing counters.
+            if(maxWidth>=560.dp&&LocalDensity.current.fontScale<1.3f)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                trafficModule(Modifier.weight(1f));speedModule(Modifier.weight(1f))
+            } else Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                trafficModule(Modifier.fillMaxWidth());speedModule(Modifier.fillMaxWidth())
+            }
+        }
+        if(pres.kind==PresentationKind.BOOK && pres.firstExtent>0 && detailContent!=null) {
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.width(pres.firstExtent.dp).fillMaxHeight().padding(horizontal=12.dp)) {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            LazyColumn(state=overviewState,modifier=Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(top=4.dp,bottom=12.dp)) {
+                                beforeHero();if(!heroAtBottom)item(key="book-hero"){hero()};overviewContent()
+                            }
+                            HolidayTreeFreeSpace(overviewState,holidayClock,Modifier.matchParentSize(),nearContent=true)
                         }
-                        HolidayTreeFreeSpace(overviewState,holidayClock,Modifier.matchParentSize())
+                        if(heroAtBottom)Box(Modifier.fillMaxWidth().padding(vertical=4.dp).heightIn(max=dockMaximum).verticalScroll(rememberScrollState())){hero()}
                     }
-                    if(heroAtBottom)Box(Modifier.fillMaxWidth().padding(top=4.dp,bottom=4.dp)
-                        .heightIn(max=dockMaximum).verticalScroll(rememberScrollState())) { hero() }
                 }
-                LazyColumn(state=listState,modifier=Modifier.weight(1f).fillMaxHeight(),
-                    verticalArrangement=Arrangement.spacedBy(12.dp),
-                    contentPadding=PaddingValues(top=4.dp,bottom=24.dp),content=content)
+                Spacer(Modifier.width(pres.gap.dp))
+                LazyColumn(state=listState,modifier=Modifier.weight(1f).fillMaxHeight().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(top=4.dp,bottom=16.dp)) {
+                    detailContent()
+                    if(roomyBook) {item(key="book-traffic"){trafficModule(Modifier.fillMaxWidth())};item(key="book-speed"){speedModule(Modifier.fillMaxWidth())}}
+                }
+            }
+        } else if(pres.kind==PresentationKind.TABLETOP && pres.firstExtent>0 && detailContent!=null && statusHero!=null && compactToggle!=null) {
+            Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
+                // Upper pane deliberately has read-only status + subscription;
+                // no duplicate toggle. Lower pane contains the actual action.
+                Box(Modifier.height(pres.firstExtent.dp).widthIn(max=640.dp).fillMaxWidth().padding(horizontal=12.dp)) {
+                    LazyColumn(state=overviewState,modifier=Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(top=4.dp,bottom=8.dp)) {
+                        beforeHero();item(key="tabletop-overview"){statusHero()};overviewContent()
+                    }
+                }
+                Spacer(Modifier.heightIn(min=pres.gap.dp,max=pres.gap.dp))
+                Column(Modifier.weight(1f).widthIn(max=640.dp).fillMaxWidth().padding(horizontal=12.dp)) {
+                    Box(Modifier.fillMaxWidth().padding(top=4.dp,bottom=6.dp)){compactToggle()}
+                    LazyColumn(state=listState,modifier=Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=8.dp),content=detailContent)
+                }
+            }
+        } else if(pres.kind==PresentationKind.LANDSCAPE && maxWidth>=680.dp && !heroAtBottom && landscapeIntro!=null && landscapeContent!=null) {
+            // The desktop-like top line is balanced; unlike the abandoned
+            // two-column screen, the nodes span BOTH columns beneath it.
+            LazyColumn(state=listState,modifier=Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=4.dp,bottom=24.dp)) {
+                beforeHero()
+                item(key="desktop-overview") {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.Top) {
+                        Box(Modifier.weight(1f)){hero()};Box(Modifier.weight(1f)){landscapeIntro()}
+                    }
+                }
+                landscapeContent()
+                if(roomyLandscape)item(key="desktop-metrics"){metricsRow()}
             }
         } else {
-            val treeAtTop = heroAtBottom && LocalPalette.current.id == "holiday" && !LocalOpaqueGlass.current
+            // Exactly the approved phone stack if PHONE. Portrait tablets use
+            // the same cohesive stack, with the tree close to free card space.
+            val treeAtTop=heroAtBottom&&LocalPalette.current.id=="holiday"&&!LocalOpaqueGlass.current
             val density=LocalDensity.current
-            val treeLeadingSpace by remember(treeAtTop,listState,density) { derivedStateOf {
-                if(!treeAtTop) 0.dp else with(density) {
-                    val layout=listState.layoutInfo
-                    val first=layout.visibleItemsInfo.firstOrNull();val last=layout.visibleItemsInfo.lastOrNull()
-                    if(first==null || last==null || first.index!=0 || last.index!=layout.totalItemsCount-1 || listState.canScrollForward || listState.canScrollBackward) 0.dp
-                    else {
-                        val occupied=(last.offset+last.size-first.offset).toDp().value
-                        val slack=layout.viewportSize.height.toDp().value-occupied-12f-1f
+            val treeLeadingSpace by remember(treeAtTop,listState,density){derivedStateOf{
+                if(!treeAtTop)0.dp else with(density){val layout=listState.layoutInfo;val first=layout.visibleItemsInfo.firstOrNull();val last=layout.visibleItemsInfo.lastOrNull()
+                    if(first==null||last==null||first.index!=0||last.index!=layout.totalItemsCount-1||listState.canScrollForward||listState.canScrollBackward)0.dp else{
+                        val occupied=(last.offset+last.size-first.offset).toDp().value;val slack=layout.viewportSize.height.toDp().value-occupied-12f-1f
                         holidayTopOffset(slack,layout.viewportSize.width.toDp().value).dp
                     }
                 }
-            } }
+            }}
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(top = 4.dp + treeLeadingSpace, bottom = if (heroAtBottom) 8.dp else 24.dp),
-                    ) {
-                        beforeHero()
-                        if (!heroAtBottom) item(key = "slab") { hero() }
-                        content()
+                    LazyColumn(state=listState,modifier=Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp),
+                        contentPadding=PaddingValues(top=4.dp+treeLeadingSpace,bottom=if(heroAtBottom)8.dp else 24.dp)){
+                        beforeHero();if(!heroAtBottom)item(key="slab"){hero()};content()
+                        if(roomyPortrait||roomyLandscape)item(key="tablet-metrics"){metricsRow()}
                     }
-                    HolidayTreeFreeSpace(listState, holidayClock, Modifier.matchParentSize(),atTop=treeAtTop)
+                    if(pres.kind!=PresentationKind.LANDSCAPE)HolidayTreeFreeSpace(listState,holidayClock,Modifier.matchParentSize(),atTop=treeAtTop,nearContent=pres.kind==PresentationKind.PORTRAIT&&!treeAtTop)
                 }
-                if (heroAtBottom) {
-                    Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)
-                        .heightIn(max = dockMaximum).verticalScroll(rememberScrollState())) { hero() }
-                }
+                if(heroAtBottom)Box(Modifier.fillMaxWidth().padding(top=4.dp,bottom=4.dp).heightIn(max=dockMaximum).verticalScroll(rememberScrollState())){hero()}
             }
         }
     }

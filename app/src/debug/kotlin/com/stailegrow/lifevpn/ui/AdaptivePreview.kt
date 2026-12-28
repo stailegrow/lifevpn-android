@@ -33,12 +33,19 @@ import com.stailegrow.lifevpn.ui.theme.*
         Surface(color=palette.background,modifier=Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
                 AppBackground(animated=true,modifier=Modifier.fillMaxSize(),previewPhaseSeconds=8.0,holidayClock=holidayClock)
-                AdaptiveAppFrame(current,{ current=it },true,{},fold=fold) {
+                AdaptiveAppFrame(current,{ current=it },true,{},fold=fold,holidayClock=holidayClock) {
                     when(current) {
                         AppTab.HOME->HomeModuleLayout(heroBottom,Modifier.fillMaxSize(),holidayClock,hero={
                             ConnectSlab(state,nodes[0].displayName,"192.0.2.1",System.currentTimeMillis()-112000L,{},
                                 protocol="VLESS · REALITY",pingMs=48,pingMeasured=true,docked=heroBottom)
-                        }) {
+                        },statusHero={ConnectionOverviewCard(state,nodes[0].displayName,"192.0.2.1",System.currentTimeMillis()-112000L,"VLESS · REALITY",48,true)},
+                            compactToggle={CompactConnectAction(state,nodes[0].displayName,{})},
+                            overviewContent={item(key="subscription-overview"){SubscriptionCard(subscription,nodes.size,false,{},{},{})}},
+                            detailContent={item(key="nodes-detail"){ServersCard("Узлы",nodes,nodes[0].id,nodes[0].id,true,pings.keys,pings,{},null,{},false)}},
+                            landscapeIntro={SubscriptionCard(subscription,nodes.size,false,{},{},{})},
+                            landscapeContent={item(key="landscape-nodes"){ServersCard("Узлы",nodes,nodes[0].id,nodes[0].id,true,pings.keys,pings,{},null,{},false)}},
+                            trafficModule={TrafficCardContent(true,com.stailegrow.lifevpn.core.SessionTraffic.Snapshot(112L*1024*1024,340L*1024*1024),listOf(subscription),it)},
+                            speedModule={SpeedCardContent(true,false,null,null,{},it)}) {
                             item(key="subscription"){ SubscriptionCard(subscription,nodes.size,false,{},{},{}) }
                             item(key="servers"){ ServersCard("Серверы",nodes,nodes[0].id,nodes[0].id,true,pings.keys,pings,{},null,{},false) }
                         }

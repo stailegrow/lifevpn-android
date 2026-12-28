@@ -3,6 +3,8 @@ package com.stailegrow.lifevpn.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,7 +45,7 @@ internal fun treeGlow(phase:Double,offset:Double,maximum:Float):Float =
 
 /** Decorative overlay over free viewport space, never a lazy-list item or hit target. */
 @Composable
-fun HolidayTreeFreeSpace(list:LazyListState,clock:State<HolidayClock>?,modifier:Modifier=Modifier,atTop:Boolean=false) {
+fun HolidayTreeFreeSpace(list:LazyListState,clock:State<HolidayClock>?,modifier:Modifier=Modifier,atTop:Boolean=false,nearContent:Boolean=false) {
     if(LocalPalette.current.id!="holiday" || LocalOpaqueGlass.current)return
     val density=LocalDensity.current
     val fit by remember(list,density,atTop) { derivedStateOf {
@@ -56,8 +58,27 @@ fun HolidayTreeFreeSpace(list:LazyListState,clock:State<HolidayClock>?,modifier:
         }
     } }
     val geometry=fit?:return
-    Box(modifier=modifier,contentAlignment=if(atTop) Alignment.TopCenter else Alignment.BottomCenter) {
-        Box(Modifier.padding(top=if(atTop) 8.dp else 0.dp,bottom=if(atTop) 0.dp else 8.dp).size(geometry.width.dp,geometry.height.dp).clipToBounds()) {
+    val nearOffset by remember(list,density,nearContent) { derivedStateOf {
+        if(!nearContent)0.dp else with(density) {
+            val info=list.layoutInfo; val last=info.visibleItemsInfo.lastOrNull()
+            if(last==null)0.dp else ((last.offset+last.size).toDp()+16.dp)
+        }
+    } }
+    Box(modifier=modifier,contentAlignment=if(atTop||nearContent)Alignment.TopCenter else Alignment.BottomCenter) {
+        val placement=if(nearContent)Modifier.offset(y=nearOffset) else Modifier.padding(top=if(atTop)8.dp else 0.dp,bottom=if(atTop)0.dp else 8.dp)
+        HolidayTreeArtwork(clock,placement.size(geometry.width.dp,geometry.height.dp))
+    }
+}
+@Composable
+internal fun SidebarHolidayTree(clock:State<HolidayClock>?) {
+    if(LocalPalette.current.id!="holiday"||LocalOpaqueGlass.current)return
+    BoxWithConstraints(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
+        val fit=fitHolidayTree(maxHeight.value+20f,maxWidth.value,false,minHeight=64f)?:return@BoxWithConstraints
+        HolidayTreeArtwork(clock,Modifier.size(fit.width.dp,fit.height.dp))
+    }
+}
+@Composable private fun HolidayTreeArtwork(clock:State<HolidayClock>?,modifier:Modifier) {
+    Box(modifier.clipToBounds()) {
             Image(painterResource(R.drawable.holiday_tree),contentDescription=null,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
             Canvas(Modifier.fillMaxSize()) {
                 val frame=clock?.value?:HolidayClock()
@@ -72,9 +93,9 @@ fun HolidayTreeFreeSpace(list:LazyListState,clock:State<HolidayClock>?,modifier:
                     }
                 }
             }
-        }
     }
 }
+
 /** When all lazy items fit, reclaim existing slack as a leading tree slot.
  * It is never a measured list item: no added scroll range. When there is not
  * enough existing space, list arrangement is unchanged and the tree is hidden. */

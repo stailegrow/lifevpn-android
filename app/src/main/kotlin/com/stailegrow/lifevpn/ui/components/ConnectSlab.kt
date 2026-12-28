@@ -26,6 +26,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import com.stailegrow.lifevpn.ui.PresentationKind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -106,25 +110,60 @@ fun ConnectSlab(
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val availableWidth = maxWidth
+            val presentation=LocalScreenPresentation.current.kind
+            val compactCover=presentation==PresentationKind.COVER
+            val wideLandscape=presentation==PresentationKind.LANDSCAPE
+            val widePortrait=presentation==PresentationKind.PORTRAIT&&availableWidth>=420.dp
+            val coverHorizontal=compactCover&&availableWidth>=196.dp&&fontScale<=1.2f
             val normalHorizontal = useHorizontalHero(availableWidth.value, fontScale)
             val compactDock = docked && !normalHorizontal && availableWidth >= 240.dp && fontScale <= 1.5f
-            if (normalHorizontal || compactDock) {
-                val orbSize = if (compactDock) minOf(100.dp, availableWidth * .35f) else minOf(156.dp, availableWidth * .47f)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (normalHorizontal || compactDock || coverHorizontal) {
+                val orbSize = when { coverHorizontal->minOf(88.dp,availableWidth*.37f);compactDock->minOf(100.dp,availableWidth*.35f);wideLandscape->minOf(132.dp,availableWidth*.40f);else->minOf(156.dp,availableWidth*.47f) }
+                Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                Row((if(wideLandscape||widePortrait) Modifier.widthIn(max=480.dp) else Modifier).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BlobConnectButton(connected, connecting, failed, palette, orbSize, pressed)
                     Column(Modifier.weight(1f)) {
                         ConnectionDetails(state, serverName, protocol, connectedSinceMillis, pingMs, pingMeasured, externalIP)
                     }
                 }
+                }
             } else {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    BlobConnectButton(connected, connecting, failed, palette, minOf(150.dp, availableWidth), pressed)
+                    BlobConnectButton(connected, connecting, failed, palette, minOf(if(compactCover)104.dp else 150.dp, availableWidth), pressed)
                     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
                         ConnectionDetails(state, serverName, protocol, connectedSinceMillis, pingMs, pingMeasured, externalIP)
                     }
                 }
             }
         }
+    }
+}
+
+/** Tabletop upper pane: identical real status details, no control or fake
+ * connection action. The one actual toggle lives in the lower pane. */
+@Composable
+internal fun ConnectionOverviewCard(state:ConnectionState,serverName:String?,externalIP:String?,connectedSince:Long?,protocol:String?,pingMs:Int?,pingMeasured:Boolean) {
+    HudCard(title=L.t("Состояние подключения","Connection status"),innerPadding=PaddingValues(horizontal=16.dp,vertical=10.dp)) {
+        ConnectionDetails(state,serverName,protocol,connectedSince,pingMs,pingMeasured,externalIP)
+    }
+}
+@Composable
+internal fun CompactConnectAction(state:ConnectionState,serverName:String?,onToggle:()->Unit) {
+    val palette=LocalPalette.current;val active=state is ConnectionState.Connected||state is ConnectionState.Connecting
+    val interaction=remember{MutableInteractionSource()};val pressed by interaction.collectIsPressedAsState()
+    val label=if(active)L.t("Отключить VPN","Disconnect VPN")else L.t("Подключить VPN","Connect VPN")
+    Row(Modifier.fillMaxWidth().heightIn(min=56.dp).lifeButtonSurface(cutRect(16.dp),palette.glassFill(LocalOpaqueGlass.current),accented=true,pressed=pressed)
+        .clickable(interactionSource=interaction,indication=null,enabled=serverName!=null,role=Role.Button,onClickLabel=label,onClick=onToggle)
+        .padding(horizontal=14.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+        // A drawn power symbol (not a font-dependent Unicode glyph).
+        val powerColor=if(active)palette.goodText else palette.accent
+        Canvas(Modifier.size(25.dp)) {
+            val d=size.minDimension;val stroke=d*.11f
+            drawArc(powerColor,startAngle=-45f,sweepAngle=270f,useCenter=false,
+                topLeft=Offset(d*.16f,d*.16f),size=Size(d*.68f,d*.68f),style=Stroke(stroke,cap=StrokeCap.Round))
+            drawLine(powerColor,Offset(d*.5f,d*.08f),Offset(d*.5f,d*.46f),stroke,cap=StrokeCap.Round)
+        }
+        Spacer(Modifier.size(10.dp));Text(label,style=HudType.heading(15.sp),color=palette.textPrimary)
     }
 }
 

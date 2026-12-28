@@ -287,7 +287,7 @@ fun ServerRow(
             .clickable(onClick = onSelect)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        val narrow = maxWidth < (if(LocalDensity.current.fontScale>=1.3f) 284.dp else 244.dp)
+        val narrow = !LocalScreenPresentation.current.legacyPhone && maxWidth < (if(LocalDensity.current.fontScale>=1.3f) 284.dp else 244.dp)
         @Composable fun identity() {
             Text(text="%02d".format(index+1),style=HudType.code(11.sp),color=palette.textSecondary,modifier=Modifier.width(20.dp))
             androidx.compose.runtime.key(config.id,config.name,config.address) { FlagBadge(config) }
@@ -297,12 +297,14 @@ fun ServerRow(
             Text(text=title,style=HudType.body(14.sp),color=if(isActive)palette.accent else palette.textPrimary,modifier=modifier)
         }
         @Composable fun tags(modifier:Modifier=Modifier) {
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(3.dp),modifier=modifier) {
+            val items:@Composable ()->Unit={
                 Chip(text=config.kind.rawValue,filled=true)
                 Chip(text=config.transport.rawValue)
                 if(config.security!=Security.NONE)Chip(text=config.security.rawValue)
                 if(config.allowInsecure)Chip(text=L.t("небезопасно","insecure"),filled=true,color=palette.bad)
             }
+            if(LocalScreenPresentation.current.legacyPhone)Row(modifier=modifier,horizontalArrangement=Arrangement.spacedBy(4.dp)){items()}
+            else FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(3.dp),modifier=modifier){items()}
         }
         @Composable fun metrics() {
             Column(horizontalAlignment=Alignment.End) {
