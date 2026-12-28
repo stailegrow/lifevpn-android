@@ -15,63 +15,66 @@ class BottomNavTest {
         assertTrue(NAV_HEIGHT_DP>=48f)
     }
 
-    @Test fun broadEllipticCrownIsRoundedWithC2Blend() {
-        for (width in listOf(280f,350f,640f)) {
-            val half=waveHalfWidth(width)
-            assertTrue(waveProfile(half*.50f,half).lift>.85f)
-            assertTrue(waveProfile(half*.70f,half).lift>.45f)
-            val l=waveProfile(half*.50f-.001f,half)
-            val r=waveProfile(half*.50f+.001f,half)
-            assertEquals(l.lift,r.lift,.001f)
-            assertEquals(l.slope,r.slope,.001f)
-            for (i in 0..100) assertTrue(waveProfile(half*i/100f,half).slope <= .0001f)
+    @Test fun crownFollowsExactCircleCenteredOnGlyph() {
+        for(width in listOf(280f,350f,640f)) {
+            val r=navCircleRadius(width)
+            assertEquals(NAV_CIRCLE_CENTER_Y,navIconTop(1f)+NAV_ICON_DP/2f,.001f)
+            for(i in -10..10) {
+                val x=r*i/50f
+                val p=navCircleUpper(NAV_TOP_DP,0f,1f,x,r,NAV_CIRCLE_CENTER_Y,navCircleBlend(width))
+                val dy=p.y-NAV_CIRCLE_CENTER_Y
+                assertEquals(r*r,x*x+dy*dy,.01f)
+                assertEquals(x/-dy,p.dy,.001f)
+            }
         }
     }
 
-    @Test fun smoothDomeShouldersHaveVanishingSlopeAndCurvature() {
-        for (width in listOf(280f,350f,640f)) {
-            val half=waveHalfWidth(width)
-            assertEquals(0f,waveProfile(half,half).slope,0f)
-            assertEquals(0f,waveProfile(0f,half).slope,0f)
-            val near=waveProfile(half-.02f,half)
-            val closer=waveProfile(half-.01f,half)
-            assertTrue(kotlin.math.abs(near.slope)<.0001f)
-            assertTrue(kotlin.math.abs(closer.slope)<kotlin.math.abs(near.slope)*.3f)
-            assertTrue(near.lift>=0f && closer.lift>=0f)
+    @Test fun circleShoulderBlendHasContinuousTangents() {
+        for(width in listOf(280f,350f,640f)) {
+            val r=navCircleRadius(width)
+            for(i in 0..1000) {
+                val x=r*i/1000f
+                val a=navCircleUpper(NAV_TOP_DP,0f,1f,x-.0001f,r,NAV_CIRCLE_CENTER_Y,navCircleBlend(width))
+                val b=navCircleUpper(NAV_TOP_DP,0f,1f,x+.0001f,r,NAV_CIRCLE_CENTER_Y,navCircleBlend(width))
+                assertEquals(a.y,b.y,.001f)
+                assertEquals(a.dy,b.dy,.001f)
+                assertTrue(a.y<=NAV_TOP_DP+.001f)
+            }
         }
     }
 
     @Test fun fixedRoundedShouldersMirrorAndKeepContinuousTangents() {
-        for (width in listOf(280f,350f,640f)) for (step in 0..40) {
-            val center=navCenter(width,step/10f,5);val mirrored=width-center;val half=waveHalfWidth(width)
-            for(j in 0..20) {
-                val t=j/20f;val l=navShoulderPoint(2f,width-2f,18f,19f,center,half,14f,t,false)
-                val r=navShoulderPoint(2f,width-2f,18f,19f,mirrored,half,14f,1f-t,true)
-                assertEquals(width-l.x,r.x,.001f);assertEquals(l.y,r.y,.002f)
-                assertEquals(l.dx,r.dx,.001f);assertEquals(-l.dy,r.dy,.003f)
-                assertTrue(l.x in 1.99f..21.01f);assertTrue(l.y in 3.99f..37.01f)
+        val edge=2f*NAV_SCALE;val rad=19f*NAV_SCALE
+        for(width in listOf(280f,350f,640f)) for(step in 0..40) {
+            val center=navCenter(width,step/10f,5);val mirrored=width-center;val r=navCircleRadius(width)
+            for(j in 0..40) {
+                val t=j/40f
+                val l=navShoulderPoint(edge,width-edge,NAV_TOP_DP,rad,center,r,NAV_CIRCLE_CENTER_Y,navCircleBlend(width),t,false)
+                val right=navShoulderPoint(edge,width-edge,NAV_TOP_DP,rad,mirrored,r,NAV_CIRCLE_CENTER_Y,navCircleBlend(width),1f-t,true)
+                assertEquals(width-l.x,right.x,.001f);assertEquals(l.y,right.y,.003f)
+                assertEquals(l.dx,right.dx,.001f);assertEquals(-l.dy,right.dy,.01f)
+                assertTrue(l.y.isFinite() && l.dy.isFinite())
             }
-            val start=navShoulderPoint(2f,width-2f,18f,19f,center,half,14f,0f,false)
-            assertEquals(2f,start.x,.001f);assertEquals(37f,start.y,.001f);assertEquals(0f,start.dx,.001f)
-            val join=navShoulderPoint(2f,width-2f,18f,19f,center,half,14f,1f,false)
-            val wave=waveProfile(join.x-center,half)
-            assertEquals(18f-14f*wave.lift,join.y,.001f)
-            assertEquals(-14f*wave.slope,join.dy/join.dx,.001f)
+            val start=navShoulderPoint(edge,width-edge,NAV_TOP_DP,rad,center,r,NAV_CIRCLE_CENTER_Y,navCircleBlend(width),0f,false)
+            assertEquals(edge,start.x,.001f);assertEquals(NAV_TOP_DP+rad,start.y,.001f);assertEquals(0f,start.dx,.001f)
+            val join=navShoulderPoint(edge,width-edge,NAV_TOP_DP,rad,center,r,NAV_CIRCLE_CENTER_Y,navCircleBlend(width),1f,false)
+            val upper=navCircleUpper(NAV_TOP_DP,0f,1f,join.x-center,r,NAV_CIRCLE_CENTER_Y,navCircleBlend(width))
+            assertEquals(upper.y,join.y,.001f)
+            assertEquals(upper.dy,join.dy/join.dx,.001f)
         }
     }
 
-    @Test fun exactWaveInteriorLiftIsCenteredSmoothAndBounded() {
-        for (width in listOf(280f,350f,640f)) {
-            val half=waveHalfWidth(width)
-            assertEquals(1f,waveLiftFraction(0f,half),0f)
-            assertEquals(0f,waveLiftFraction(half,half),0f)
-            assertEquals(0f,waveLiftFraction(width/5,half),0f)
-            assertEquals(30f,37f-7f*waveLiftFraction(0f,half),0f)
+    @Test fun exactCircleLiftIsCenteredSmoothAndBounded() {
+        for(width in listOf(280f,350f,640f)) {
+            val r=navCircleRadius(width)
+            assertEquals(1f,navIconLift(0f,width),.001f)
+            assertEquals(0f,navIconLift(r,width),.001f)
+            assertEquals(0f,navIconLift(width/5,width),.001f)
             var prev=1f
-            for (step in 0..100) {
-                val d=half*step/100f; val lift=waveLiftFraction(d,half)
-                assertEquals(lift,waveLiftFraction(-d,half),.0001f)
-                assertTrue(lift in 0f..prev); prev=lift
+            for(step in 0..100) {
+                val d=r*step/100f; val lift=navIconLift(d,width)
+                assertEquals(lift,navIconLift(-d,width),.0001f)
+                assertTrue(lift in 0f..prev+.00001f);prev=lift
             }
         }
     }

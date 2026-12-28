@@ -51,52 +51,72 @@ internal fun navIconTop(liftFraction:Float):Float = (37f - 7f*liftFraction.coerc
 
 internal fun tabProximity(index: Int, position: Float): Float = (1f - abs(index - position)).coerceIn(0f, 1f)
 internal fun navCenter(width: Float, position: Float, count: Int): Float = width * (position.coerceIn(0f, count - 1f) + .5f) / count
-internal fun waveHalfWidth(width: Float): Float = min(width / AppTab.entries.size * .46f, 33f)
-/** Broad true elliptical crown, C2 quintic blend into the flat shoulders.
- * The central cap is an ellipse, not a peaked power cosine. Matching value,
- * first and second derivative at the join preserves a rounded crest and an
- * imperceptible tangent transition into the existing continuous contour. */
-internal data class WaveProfile(val lift: Float, val slope: Float)
-private const val CROWN_JOIN = .50f
-private const val ELLIPSE_RADIUS = .98f
-private val crownValue = sqrt(1f - (CROWN_JOIN/ELLIPSE_RADIUS)*(CROWN_JOIN/ELLIPSE_RADIUS))
-private val crownSlope = -CROWN_JOIN/(ELLIPSE_RADIUS*ELLIPSE_RADIUS*crownValue)
-private val crownCurvature = -1f/(ELLIPSE_RADIUS*ELLIPSE_RADIUS*crownValue*crownValue*crownValue)
-private val shoulderSpan = 1f-CROWN_JOIN
-private val shoulderA0 = crownValue
-private val shoulderA1 = crownSlope*shoulderSpan
-private val shoulderA2 = crownCurvature*shoulderSpan*shoulderSpan/2f
-private val shoulderA3 = -10f*shoulderA0-6f*shoulderA1-3f*shoulderA2
-private val shoulderA4 = 15f*shoulderA0+8f*shoulderA1+3f*shoulderA2
-private val shoulderA5 = -6f*shoulderA0-3f*shoulderA1-shoulderA2
-internal fun waveProfile(distance: Float, half: Float): WaveProfile {
-    if (half <= 0f || abs(distance) >= half) return WaveProfile(0f,0f)
-    val q=abs(distance)/half
-    val direction=if(distance<0f)-1f else 1f
-    if(q<=CROWN_JOIN) {
-        val v=sqrt(1f-(q/ELLIPSE_RADIUS)*(q/ELLIPSE_RADIUS))
-        return WaveProfile(v,-q/(ELLIPSE_RADIUS*ELLIPSE_RADIUS*v)*direction/half)
-    }
-    val t=(q-CROWN_JOIN)/shoulderSpan
-    val v=shoulderA0+t*(shoulderA1+t*(shoulderA2+t*(shoulderA3+t*(shoulderA4+t*shoulderA5))))
-    val slope=shoulderA1+t*(2f*shoulderA2+t*(3f*shoulderA3+t*(4f*shoulderA4+t*5f*shoulderA5)))
-    return WaveProfile(v.coerceIn(0f,1f),slope*direction/(shoulderSpan*half))
+// The reference markup is a true circle around the active icon. Keep its
+// center exactly on the glyph center, with 11dp clearance around a 30dp glyph.
+internal const val NAV_CIRCLE_CENTER_Y = 30f * NAV_SCALE
+internal const val NAV_TOP_DP = 18f * NAV_SCALE
+internal const val NAV_BLEND_DP = 8f
+internal fun navCircleBlend(width:Float):Float = min(NAV_BLEND_DP,(NAV_TOP_DP-NAV_CIRCLE_CENTER_Y+navCircleRadius(width))*.85f)
+internal fun navCircleRadius(width:Float):Float = min(26f,(width/AppTab.entries.size/2f-5.5f).coerceAtLeast(18f))
+internal data class UpperProfile(val y:Float,val dy:Float)
+/** Smooth union of a real circular silhouette and the existing rounded glass
+ * capsule. Outside the small tangent blend zone the curve IS the true circle
+ * (or the untouched capsule). C2 cubic smooth-min preserves derivative at the
+ * join, including the first/last tab's curved outer shoulder. */
+internal fun navCircleUpper(baseY:Float,baseDy:Float,dx:Float,distance:Float,circleRadius:Float,circleY:Float,blend:Float):UpperProfile {
+    if(abs(distance)>=circleRadius || circleRadius<=0f)return UpperProfile(baseY,baseDy)
+    val root=sqrt((circleRadius*circleRadius-distance*distance).coerceAtLeast(.000001f))
+    val y=circleY-root
+    val circleDy=distance/root*dx
+    val gap=blend-abs(baseY-y)
+    if(gap<=0f || blend<=0f)return if(baseY<=y) UpperProfile(baseY,baseDy) else UpperProfile(y,circleDy)
+    val w=.5f*(gap/blend)*(gap/blend)
+    val extra=gap*gap*gap/(6f*blend*blend)
+    return if(baseY<=y) UpperProfile(baseY-extra,(1f-w)*baseDy+w*circleDy)
+        else UpperProfile(y-extra,(1f-w)*circleDy+w*baseDy)
 }
-internal fun waveLiftFraction(distance: Float, half: Float): Float = waveProfile(distance,half).lift
+internal fun navIconLift(distance:Float,width:Float):Float {
+    val radius=navCircleRadius(width)
+    val crest=NAV_CIRCLE_CENTER_Y-radius
+    val upper=navCircleUpper(NAV_TOP_DP,0f,1f,distance,radius,NAV_CIRCLE_CENTER_Y,navCircleBlend(width)).y
+    return ((NAV_TOP_DP-upper)/(NAV_TOP_DP-crest)).coerceIn(0f,1f)
+}
 
 internal data class NavPoint(val x:Float,val y:Float,val dx:Float,val dy:Float)
-/** Fixed-radius capsule shoulders, vertically deformed by the same moving
- * wave. Analytic tangents guarantee C1 continuity at shoulders, joins and
- * crest even when the wave overlaps a corner. No shortened edge/stub. */
-internal fun navShoulderPoint(left: Float,right: Float,top:Float,radius:Float,center:Float,half:Float,height:Float,t:Float,rightSide:Boolean): NavPoint {
-    val angle=(t * PI / 2).toFloat()
-    val k=(PI/2).toFloat()
-    val x=if(rightSide) right-radius+radius*sin(angle) else left+radius-radius*cos(angle)
-    val y=if(rightSide) top+radius-radius*cos(angle) else top+radius-radius*sin(angle)
-    val dx=if(rightSide) radius*k*cos(angle) else radius*k*sin(angle)
-    val dy=if(rightSide) radius*k*sin(angle) else -radius*k*cos(angle)
-    val wave=waveProfile(x-center,half)
-    return NavPoint(x,y-height*wave.lift,dx,dy-height*wave.slope*dx)
+/** Fixed circular capsule shoulders are smoothly united with the moving true
+ * circle, preserving the vertical tangent at the extreme outer edge. */
+internal fun navShoulderPoint(left: Float,right: Float,top:Float,radius:Float,center:Float,circleRadius:Float,circleY:Float,blend:Float,t:Float,rightSide:Boolean): NavPoint {
+    // Use one mirrored left construction for both endpoints. At the extreme
+    // selected tab replace the intersection shoulder with a single tangent
+    // cubic: no two arcs meet to make a perceptible indentation. Fade back to
+    // the precise ordinary circular shoulder as the selection moves inward.
+    val totalWidth=left+right
+    val c=if(rightSide)totalWidth-center else center
+    val u=if(rightSide)1f-t else t
+    fun ordinary(q:Float):NavPoint {
+        val angle=(q*PI/2).toFloat();val k=(PI/2).toFloat()
+        val x=left+radius-radius*cos(angle)
+        val y=top+radius-radius*sin(angle)
+        val dx=radius*k*sin(angle);val dy=-radius*k*cos(angle)
+        val upper=navCircleUpper(y,dy,dx,x-c,circleRadius,circleY,blend)
+        return NavPoint(x,upper.y,dx,upper.dy)
+    }
+    val q=((c-totalWidth*.1f)/(totalWidth*.075f)).coerceIn(0f,1f)
+    val weight=1f-q*q*(3f-2f*q)
+    val raw=ordinary(u)
+    val result=if(weight<=0f)raw else {
+        val a=ordinary(0f);val d=ordinary(1f)
+        val bx=a.x;val by=a.y-.44f*(a.y-d.y)
+        val dx2=(d.x-a.x)*.44f
+        val cx=d.x-dx2;val cy=d.y-d.dy/d.dx*dx2
+        val v=1f-u
+        fun cubic(a:Float,b:Float,c:Float,d:Float)=v*v*v*a+3f*v*v*u*b+3f*v*u*u*c+u*u*u*d
+        fun derivative(a:Float,b:Float,c:Float,d:Float)=3f*(v*v*(b-a)+2f*v*u*(c-b)+u*u*(d-c))
+        fun mix(a:Float,b:Float)=a+(b-a)*weight
+        NavPoint(mix(raw.x,cubic(a.x,bx,cx,d.x)),mix(raw.y,cubic(a.y,by,cy,d.y)),
+            mix(raw.dx,derivative(a.x,bx,cx,d.x)),mix(raw.dy,derivative(a.y,by,cy,d.y)))
+    }
+    return if(rightSide) NavPoint(totalWidth-result.x,result.y,result.dx,-result.dy) else result
 }
 
 /** A single liquid glass surface, not five moving hit targets. Screen and tab
@@ -124,11 +144,12 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
         Canvas(Modifier.matchParentSize()) {
             val edge = NAV_SCALE.dp.toPx()
             val left = (2f*NAV_SCALE).dp.toPx(); val right = size.width - left; val bottom = size.height - (2f*NAV_SCALE).dp.toPx()
-            val top = (18f*NAV_SCALE).dp.toPx(); val peak = (4f*NAV_SCALE).dp.toPx()
+            val top = NAV_TOP_DP.dp.toPx()
             val center = navCenter(size.width, effectivePosition, tabs.size)
-            val half = waveHalfWidth(widthDp).dp.toPx()
+            val circleRadius = navCircleRadius(widthDp).dp.toPx()
+            val circleY = NAV_CIRCLE_CENTER_Y.dp.toPx()
+            val blend = navCircleBlend(widthDp).dp.toPx()
             val radius = min((19f*NAV_SCALE).dp.toPx(), (bottom - top) / 2f)
-            val waveHeight = top - peak
             // The moving raised contour is lifted from a fixed rounded capsule,
             // including the two shoulder arcs. Each interval is a cubic Hermite
             // segment preserving the true analytic endpoint tangents.
@@ -142,15 +163,15 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
                         a=b
                     }
                 }
-                val first=navShoulderPoint(left,right,top,radius,center,half,waveHeight,0f,false)
+                val first=navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,0f,false)
                 moveTo(first.x,first.y)
-                append(12){ navShoulderPoint(left,right,top,radius,center,half,waveHeight,it,false) }
+                append(12){ navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,it,false) }
                 val startX=left+radius; val endX=right-radius; val span=endX-startX
                 append(ceil(span/4.dp.toPx()).toInt().coerceAtLeast(1)){ t ->
-                    val x=startX+span*t; val wave=waveProfile(x-center,half)
-                    NavPoint(x,top-waveHeight*wave.lift,span,-waveHeight*wave.slope*span)
+                    val x=startX+span*t; val upper=navCircleUpper(top,0f,span,x-center,circleRadius,circleY,blend)
+                    NavPoint(x,upper.y,span,upper.dy)
                 }
-                append(12){ navShoulderPoint(left,right,top,radius,center,half,waveHeight,it,true) }
+                append(12){ navShoulderPoint(left,right,top,radius,center,circleRadius,circleY,blend,it,true) }
             }
             val contour = Path().apply {
                 upper(this)
@@ -197,7 +218,7 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
                     // Exact scaled interior midpoint, preserve the approved drop centering.
                     // Every icon derives its lift from the same moving Bezier contour.
                     val d = navCenter(widthDp,index.toFloat(),tabs.size) - navCenter(widthDp,effectivePosition,tabs.size)
-                    val lift = waveLiftFraction(d, waveHalfWidth(widthDp))
+                    val lift = navIconLift(d,widthDp)
                     Box(Modifier.align(Alignment.TopCenter).offset(y = navIconTop(lift).dp)) {
                         when (tab) {
                             AppTab.HOME -> HomeIcon(color,Modifier.size(NAV_ICON_DP.dp))
