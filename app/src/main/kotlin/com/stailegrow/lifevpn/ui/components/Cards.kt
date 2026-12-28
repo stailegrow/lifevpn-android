@@ -7,8 +7,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.collectAsState
@@ -65,42 +72,31 @@ fun SubscriptionCard(
     var renameOpen by remember { mutableStateOf(false) }
 
     HudCard(title = L.t("Подписка", "Subscription"), modifier = modifier, emphasizedModule = emphasizedModule) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = subscription.displayName,
-                style = HudType.heading(16.sp),
-                color = palette.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "✎",
-                color = palette.textSecondary,
-                style = HudType.body(16.sp),
-                modifier = Modifier.clickable { renameOpen = true }.padding(6.dp),
-            )
-            Text(
-                text = if (isRefreshing) "…" else "⟳",
-                color = palette.accent,
-                style = HudType.body(16.sp),
-                modifier = Modifier.clickable(enabled = !isRefreshing, onClick = onRefresh).padding(6.dp),
-            )
-            Box {
-                Text(
-                    text = "⋯",
-                    color = palette.textSecondary,
-                    style = HudType.body(16.sp),
-                    modifier = Modifier.clickable { menuOpen = true }.padding(6.dp),
-                )
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(if (isRefreshing) L.t("Обновляется…", "Updating…") else L.t("Обновить", "Refresh")) },
-                        enabled = !isRefreshing,
-                        onClick = { menuOpen = false; onRefresh() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(L.t("Удалить подписку", "Delete subscription")) },
-                        onClick = { menuOpen = false; onDelete() },
-                    )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact=maxWidth<(if(LocalDensity.current.fontScale>=1.3f)320.dp else 250.dp)
+            @Composable fun actions() {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    CardIconAction("✎",L.t("Переименовать подписку","Rename subscription"),palette.textSecondary){ renameOpen=true }
+                    CardIconAction(if(isRefreshing)"…" else "⟳",L.t("Обновить подписку","Refresh subscription"),palette.accent,enabled=!isRefreshing,onClick=onRefresh)
+                    Box {
+                        CardIconAction("⋯",L.t("Меню подписки","Subscription menu"),palette.textSecondary){menuOpen=true}
+                        DropdownMenu(expanded=menuOpen,onDismissRequest={menuOpen=false}) {
+                            DropdownMenuItem(text={Text(if(isRefreshing)L.t("Обновляется…","Updating…") else L.t("Обновить","Refresh"))},
+                                enabled=!isRefreshing,onClick={menuOpen=false;onRefresh()})
+                            DropdownMenuItem(text={Text(L.t("Удалить подписку","Delete subscription"))},onClick={menuOpen=false;onDelete()})
+                        }
+                    }
+                }
+            }
+            if(compact) {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(subscription.displayName,style=HudType.heading(16.sp),color=palette.textPrimary)
+                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterEnd){ actions() }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    Text(subscription.displayName,style=HudType.heading(16.sp),color=palette.textPrimary,modifier=Modifier.weight(1f))
+                    actions()
                 }
             }
         }
@@ -138,6 +134,15 @@ fun SubscriptionCard(
             onDismiss = { renameOpen = false },
             onConfirm = onRename,
         )
+    }
+}
+
+/** The visible glyph stays small, the selectable bounds never overlap. */
+@Composable
+private fun CardIconAction(glyph:String,label:String,color:Color,enabled:Boolean=true,onClick:()->Unit) {
+    Box(Modifier.size(48.dp).clickable(enabled=enabled,role=Role.Button,onClick=onClick)
+        .semantics { contentDescription=label },contentAlignment=Alignment.Center) {
+        Text(glyph,color=color,style=HudType.body(16.sp))
     }
 }
 
@@ -215,29 +220,23 @@ fun ServersCard(
                 color = palette.textSecondary,
             )
             if (onPingAll != null) {
-                Text(
-                    text = if (isPinging) "…" else "⟳",
-                    color = palette.accent,
-                    style = HudType.body(16.sp),
-                    modifier = Modifier
-                        .clickable(enabled = !isPinging, onClick = onPingAll)
-                        .padding(4.dp),
-                )
+                CardIconAction(if(isPinging)"…" else "⟳",L.t("Замерить задержку","Measure latency"),palette.accent,enabled=!isPinging,onClick=onPingAll)
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            servers.forEachIndexed { index, config ->
-                ServerRow(
-                    config = config,
-                    index = index,
-                    isSelected = config.id == selectedID,
-                    isActive = isActiveState && activeID == config.id,
-                    measured = measuredIDs.contains(config.id),
-                    pingMs = pings[config.id],
-                    onSelect = { onSelect(config.id) },
-                    onDelete = onDelete?.let { callback -> { callback(config.id) } },
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if(maxWidth >= (if(LocalDensity.current.fontScale>=1.3f) 760.dp else 620.dp)) 2 else 1
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                servers.withIndex().toList().chunked(columns).forEach { group ->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        group.forEach { (index,config) ->
+                            ServerRow(config,index,config.id==selectedID,isActiveState && activeID==config.id,
+                                measuredIDs.contains(config.id),pings[config.id],{ onSelect(config.id) },
+                                onDelete?.let { callback -> { callback(config.id) } },Modifier.weight(1f))
+                        }
+                        if(group.size<columns)Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
     }

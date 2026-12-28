@@ -59,7 +59,7 @@ internal fun navGeometryInset(width:Float,geometry:NavGeometry):Float =
             // Never trim the contour at an end tab or reduce the hit targets.
             val original=navInvariantOriginalInset(width)
             val support=navCrownSupport(navCircleRadius(width,geometry),NAV_CIRCLE_CENTER_Y,NAV_TOP_DP,navCircleBlend(width,geometry))
-            val minInset=(21f*NAV_SCALE+support+.3f-width/10f)/.8f
+            val minInset=(navRailStart(width,geometry)+support+.3f-width/10f)/.8f
             min(original,maxOf(min(18f,original),minInset))
         }
         NavGeometry.CLOSER_ICONS,NavGeometry.COMBINED -> min(14f,((width-AppTab.entries.size*48f)/2f).coerceAtLeast(0f))
@@ -75,7 +75,18 @@ internal const val NAV_CIRCLE_CENTER_Y = 30f * NAV_SCALE
 internal const val NAV_TOP_DP = 18f * NAV_SCALE
 internal const val NAV_BLEND_DP = 8f
 internal fun navInvariantOriginalInset(width:Float):Float = min(22f,((width-AppTab.entries.size*48f)/2f).coerceAtLeast(0f))
-internal fun navInvariantRoom(width:Float):Float = (width/10f+.8f*navInvariantOriginalInset(width)-21f*NAV_SCALE-1f).coerceAtLeast(1f)
+/** Compact cover screens have tighter fixed capsule shoulders, not a
+ * smaller selected icon, flattened dome, or selection-dependent contour.
+ * Normal phones >=292dp keep the previously approved exact shell. */
+internal fun navCapsuleRadius(width:Float,geometry:NavGeometry):Float {
+    val regular=19f*NAV_SCALE
+    if(geometry!=NavGeometry.INVARIANT || width>=292f)return regular
+    val support=navCrownSupport(26f,NAV_CIRCLE_CENTER_Y,NAV_TOP_DP,NAV_BLEND_DP)
+    val available=width/10f+.8f*navInvariantOriginalInset(width)-2f*NAV_SCALE-support-1f
+    return available.coerceIn(4f,regular)
+}
+internal fun navRailStart(width:Float,geometry:NavGeometry):Float = 2f*NAV_SCALE+navCapsuleRadius(width,geometry)
+internal fun navInvariantRoom(width:Float):Float = (width/10f+.8f*navInvariantOriginalInset(width)-navRailStart(width,NavGeometry.INVARIANT)-1f).coerceAtLeast(1f)
 internal fun navCircleRadius(width:Float,geometry:NavGeometry=NavGeometry.STANDARD):Float {
     if(geometry==NavGeometry.INVARIANT) {
         // Fit a single identical dome entirely on the flat rail, with a 1dp
@@ -205,7 +216,7 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
             val firstCenter=navGeometryCenter(widthDp,0f,geometry).dp.toPx()
             val fixedCorner=geometry==NavGeometry.COMBINED || geometry==NavGeometry.CLOSER_ICONS || geometry==NavGeometry.INVARIANT
             val invariant=geometry==NavGeometry.INVARIANT
-            val radius = min((19f*NAV_SCALE).dp.toPx(), (bottom - top) / 2f)
+            val radius = min(navCapsuleRadius(widthDp,geometry).dp.toPx(), (bottom - top) / 2f)
             // The moving raised contour is lifted from a fixed rounded capsule,
             // including the two shoulder arcs. Each interval is a cubic Hermite
             // segment preserving the true analytic endpoint tangents.

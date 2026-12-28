@@ -7,6 +7,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,7 +70,7 @@ private enum class AddMode { LINKS, SUBSCRIPTION, QR }
 fun AddServerDialog(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
 
-    var mode by remember { mutableStateOf(AddMode.LINKS) }
+    var mode by rememberSaveable { mutableStateOf(AddMode.LINKS) }
     var linksText by remember { mutableStateOf("") }
     var subUrl by remember { mutableStateOf("") }
     var subName by remember { mutableStateOf("") }
@@ -144,8 +153,11 @@ fun AddServerDialog(onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            HudCard(title = L.t("Добавить сервер", "Add server"), solid = true) {
+        BoxWithConstraints(modifier=Modifier.fillMaxWidth().safeDrawingPadding().imePadding().padding(horizontal=12.dp,vertical=8.dp),contentAlignment=Alignment.Center) {
+            val maxDialogHeight = maxHeight
+            HudCard(title = L.t("Добавить сервер", "Add server"), solid = true,
+                modifier=Modifier.widthIn(max=560.dp).heightIn(max=maxDialogHeight).fillMaxWidth()) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                 ModeSwitch(
                     mode = mode,
                     enabled = !isWorking,
@@ -216,6 +228,7 @@ fun AddServerDialog(onDismiss: () -> Unit) {
                             },
                         )
                     }
+                }
                 }
             }
         }

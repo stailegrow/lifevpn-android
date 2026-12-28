@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.remember
@@ -31,6 +30,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.stailegrow.lifevpn.core.L
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stailegrow.lifevpn.ui.theme.HudType
@@ -59,9 +63,8 @@ fun AppTopBar(connected: Boolean, onAddClick: () -> Unit, modifier: Modifier = M
     ) {
         AppMark(palette = palette, modifier = Modifier.size(20.dp))
         Spacer(modifier = Modifier.width(9.dp))
-        Text(text = "Life VPN", style = HudType.wordmark(18.sp), color = palette.textPrimary)
-
-        Spacer(modifier = Modifier.weight(1f))
+        Text(text = "Life VPN", style = HudType.wordmark(18.sp), color = palette.textPrimary,
+            maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
 
         SecureBadge(connected = connected)
         Spacer(modifier = Modifier.width(8.dp))
@@ -99,14 +102,13 @@ private fun AddButton(onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
 
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(36.dp)
-            .lifeButtonSurface(CircleShape, palette.glassFill(LocalOpaqueGlass.current), accented = false, pressed = pressed)
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick),
-    ) {
-        Text(text = "+", color = palette.accent, style = HudType.hero(18.sp))
+    Box(contentAlignment=Alignment.Center,modifier=Modifier.size(48.dp)
+        .clickable(interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
+        .semantics { contentDescription=L.t("Добавить сервер","Add server") }) {
+        Box(contentAlignment=Alignment.Center,modifier=Modifier.size(36.dp)
+            .lifeButtonSurface(CircleShape,palette.glassFill(LocalOpaqueGlass.current),accented=false,pressed=pressed)) {
+            Text(text="+",color=palette.accent,style=HudType.hero(18.sp))
+        }
     }
 }
 

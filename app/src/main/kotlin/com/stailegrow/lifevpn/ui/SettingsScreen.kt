@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
@@ -57,6 +59,7 @@ import com.stailegrow.lifevpn.core.ThemeStore
 import com.stailegrow.lifevpn.core.UpdateChecker
 import com.stailegrow.lifevpn.model.RoutingPreset
 import com.stailegrow.lifevpn.ui.components.AppPickerDialog
+import com.stailegrow.lifevpn.ui.components.AdaptiveModuleGrid
 import com.stailegrow.lifevpn.ui.components.HudCard
 import com.stailegrow.lifevpn.ui.components.NoticeBanner
 import com.stailegrow.lifevpn.ui.components.NoticeTone
@@ -75,17 +78,13 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
-    ) {
-        item(key = "routing") { RoutingCard() }
-        item(key = "language") { LanguageCard() }
-        item(key = "theme") { ThemeCard() }
-        item(key = "behavior") { BehaviorCard() }
-        item(key = "update") { UpdateCard() }
-        item(key = "about") { AboutCard() }
+    AdaptiveModuleGrid(modifier) {
+        item(key="routing") { RoutingCard() }
+        item(key="language") { LanguageCard() }
+        item(key="theme") { ThemeCard() }
+        item(key="behavior") { BehaviorCard() }
+        item(key="update") { UpdateCard() }
+        item(key="about") { AboutCard() }
     }
 }
 

@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -201,39 +205,65 @@ internal fun HomeModuleLayout(
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val dockMaximum = maxDockedHeroHeight(maxHeight.value).dp
-        val treeAtTop = heroAtBottom && LocalPalette.current.id == "holiday" && !LocalOpaqueGlass.current
-        val density=LocalDensity.current
-        val treeLeadingSpace by remember(treeAtTop,listState,density) { derivedStateOf {
-            if(!treeAtTop) 0.dp else with(density) {
-                val layout=listState.layoutInfo
-                val first=layout.visibleItemsInfo.firstOrNull();val last=layout.visibleItemsInfo.lastOrNull()
-                if(first==null || last==null || first.index!=0 || last.index!=layout.totalItemsCount-1 || listState.canScrollForward || listState.canScrollBackward) 0.dp
-                else {
-                    // Subtract only fixed list padding, not the dynamically
-                    // reclaimed leading space, so the calculation is stable.
-                    val occupied=(last.offset+last.size-first.offset).toDp().value
-                    val slack=layout.viewportSize.height.toDp().value-occupied-12f-1f
-                    holidayTopOffset(slack,layout.viewportSize.width.toDp().value).dp
+        if (useSplitHome(maxWidth.value,maxHeight.value,LocalDensity.current.fontScale)) {
+            // Responsive dashboard: measured lanes, not a single enormous
+            // stretched card. Hero and node list can scroll independently.
+            val (leading, _) = homePaneWidths(maxWidth.value)
+            val overviewState = rememberLazyListState()
+            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.width(leading.dp).fillMaxHeight()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        LazyColumn(state=overviewState,modifier=Modifier.fillMaxSize(),
+                            verticalArrangement=Arrangement.spacedBy(12.dp),
+                            contentPadding=PaddingValues(top=4.dp,bottom=12.dp)) {
+                            beforeHero()
+                            if(!heroAtBottom)item(key="overview-slab"){ hero() }
+                            // Ensure the decorative free-space calculation also
+                            // works with no update/notice in the overview lane.
+                            item(key="overview-free"){ Spacer(Modifier.heightIn(min=1.dp)) }
+                        }
+                        HolidayTreeFreeSpace(overviewState,holidayClock,Modifier.matchParentSize())
+                    }
+                    if(heroAtBottom)Box(Modifier.fillMaxWidth().padding(top=4.dp,bottom=4.dp)
+                        .heightIn(max=dockMaximum).verticalScroll(rememberScrollState())) { hero() }
                 }
+                LazyColumn(state=listState,modifier=Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement=Arrangement.spacedBy(12.dp),
+                    contentPadding=PaddingValues(top=4.dp,bottom=24.dp),content=content)
             }
-        } }
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(top = 4.dp + treeLeadingSpace, bottom = if (heroAtBottom) 8.dp else 24.dp),
-                ) {
-                    beforeHero()
-                    if (!heroAtBottom) item(key = "slab") { hero() }
-                    content()
+        } else {
+            val treeAtTop = heroAtBottom && LocalPalette.current.id == "holiday" && !LocalOpaqueGlass.current
+            val density=LocalDensity.current
+            val treeLeadingSpace by remember(treeAtTop,listState,density) { derivedStateOf {
+                if(!treeAtTop) 0.dp else with(density) {
+                    val layout=listState.layoutInfo
+                    val first=layout.visibleItemsInfo.firstOrNull();val last=layout.visibleItemsInfo.lastOrNull()
+                    if(first==null || last==null || first.index!=0 || last.index!=layout.totalItemsCount-1 || listState.canScrollForward || listState.canScrollBackward) 0.dp
+                    else {
+                        val occupied=(last.offset+last.size-first.offset).toDp().value
+                        val slack=layout.viewportSize.height.toDp().value-occupied-12f-1f
+                        holidayTopOffset(slack,layout.viewportSize.width.toDp().value).dp
+                    }
                 }
-                HolidayTreeFreeSpace(listState, holidayClock, Modifier.matchParentSize(),atTop=treeAtTop)
-            }
-            if (heroAtBottom) {
-                Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)
-                    .heightIn(max = dockMaximum).verticalScroll(rememberScrollState())) { hero() }
+            } }
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(top = 4.dp + treeLeadingSpace, bottom = if (heroAtBottom) 8.dp else 24.dp),
+                    ) {
+                        beforeHero()
+                        if (!heroAtBottom) item(key = "slab") { hero() }
+                        content()
+                    }
+                    HolidayTreeFreeSpace(listState, holidayClock, Modifier.matchParentSize(),atTop=treeAtTop)
+                }
+                if (heroAtBottom) {
+                    Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)
+                        .heightIn(max = dockMaximum).verticalScroll(rememberScrollState())) { hero() }
+                }
             }
         }
     }

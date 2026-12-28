@@ -7,8 +7,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +32,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -237,6 +241,7 @@ fun TrafficMeter(subscription: Subscription, modifier: Modifier = Modifier) {
  * подключает/отключает) — саму connect/disconnect-логику дергает только
  * ConnectSlab, эта строка про неё вообще не знает.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ServerRow(
     config: ProxyConfig,
@@ -272,8 +277,7 @@ fun ServerRow(
             }
     } else Modifier
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .then(if (isSelected && !opaque) Modifier.glassOuterShadow(18.dp,6.dp,if(palette.isDark) .38f else .28f) else Modifier)
@@ -283,57 +287,50 @@ fun ServerRow(
             .clickable(onClick = onSelect)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        Text(
-            text = "%02d".format(index + 1),
-            style = HudType.code(11.sp),
-            color = palette.textSecondary,
-            modifier = Modifier.width(20.dp),
-        )
-        androidx.compose.runtime.key(config.id, config.name, config.address) { FlagBadge(config = config) }
-        Spacer(Modifier.width(10.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = HudType.body(14.sp),
-                color = if (isActive) palette.accent else palette.textPrimary,
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(top = 3.dp),
-            ) {
-                Chip(text = config.kind.rawValue, filled = true)
-                Chip(text = config.transport.rawValue)
-                if (config.security != Security.NONE) {
-                    Chip(text = config.security.rawValue)
-                }
-                // allowInsecure=1 в ссылке узла отключает проверку TLS-сертификата
-                // сервера на стороне Xray — само подключение ломать нельзя (часть
-                // самописных узлов сознательно использует self-signed сертификаты),
-                // но пользователь должен видеть, что здесь МОЖЕТ быть MITM-риск.
-                if (config.allowInsecure) {
-                    Chip(text = L.t("небезопасно", "insecure"), filled = true, color = palette.bad)
-                }
+        val narrow = maxWidth < (if(LocalDensity.current.fontScale>=1.3f) 284.dp else 244.dp)
+        @Composable fun identity() {
+            Text(text="%02d".format(index+1),style=HudType.code(11.sp),color=palette.textSecondary,modifier=Modifier.width(20.dp))
+            androidx.compose.runtime.key(config.id,config.name,config.address) { FlagBadge(config) }
+            Spacer(Modifier.width(10.dp))
+        }
+        @Composable fun name(modifier:Modifier=Modifier) {
+            Text(text=title,style=HudType.body(14.sp),color=if(isActive)palette.accent else palette.textPrimary,modifier=modifier)
+        }
+        @Composable fun tags(modifier:Modifier=Modifier) {
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(3.dp),modifier=modifier) {
+                Chip(text=config.kind.rawValue,filled=true)
+                Chip(text=config.transport.rawValue)
+                if(config.security!=Security.NONE)Chip(text=config.security.rawValue)
+                if(config.allowInsecure)Chip(text=L.t("небезопасно","insecure"),filled=true,color=palette.bad)
             }
         }
-
-        Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            PingBadge(measured = measured, pingMs = pingMs)
-            if (isActive) {
-                Text(
-                    text = L.t("Активен", "Active"),
-                    style = HudType.label(9.sp),
-                    color = palette.accent,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+        @Composable fun metrics() {
+            Column(horizontalAlignment=Alignment.End) {
+                PingBadge(measured,pingMs)
+                if(isActive)Text(L.t("Активен","Active"),style=HudType.label(9.sp),color=palette.accent,modifier=Modifier.padding(top=2.dp))
             }
         }
-
-        if (onDelete != null) {
-            Spacer(Modifier.width(4.dp))
-            IconButton(onClick = onDelete) {
-                Text(text = "✕", color = palette.textSecondary, style = HudType.body(14.sp))
+        @Composable fun delete() {
+            if(onDelete!=null)IconButton(onClick=onDelete) {
+                Text("✕",color=palette.textSecondary,style=HudType.body(14.sp),modifier=Modifier.semantics { contentDescription=L.t("Удалить сервер","Delete server") })
+            }
+        }
+        if(narrow) {
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    identity();name(Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    tags(Modifier.weight(1f));Spacer(Modifier.width(4.dp));metrics();delete()
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                identity()
+                Column(Modifier.weight(1f)) { name();tags(Modifier.padding(top=3.dp)) }
+                Spacer(Modifier.width(8.dp));metrics()
+                if(onDelete!=null)Spacer(Modifier.width(4.dp))
+                delete()
             }
         }
     }

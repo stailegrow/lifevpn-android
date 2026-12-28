@@ -5,13 +5,15 @@ import org.junit.Test
 
 class BottomNavTest {
     @Test fun invariantCrownFitsFixedRailAndIsIdenticalUnderTranslation() {
-        for(width in listOf(280f,292f,300f,350f,362f,640f)) {
+        for(width in listOf(242f,252f,272f,280f,292f,300f,350f,362f,640f)) {
             val r=navCircleRadius(width,NavGeometry.INVARIANT);val blend=navCircleBlend(width,NavGeometry.INVARIANT)
             val support=navCrownSupport(r,NAV_CIRCLE_CENTER_Y,NAV_TOP_DP,blend)
-            val rail=21f*NAV_SCALE
+            val rail=navRailStart(width,NavGeometry.INVARIANT)
+            assertTrue(navCapsuleRadius(width,NavGeometry.INVARIANT)>0f)
+            if(width>=292f)assertEquals(21f*NAV_SCALE,rail,.001f)
             val originalInset=navInvariantOriginalInset(width)
             assertTrue(navGeometryInset(width,NavGeometry.INVARIANT)<=originalInset)
-            assertTrue(navGeometryInset(width,NavGeometry.INVARIANT)<originalInset || originalInset==0f)
+            assertTrue((width-2f*navGeometryInset(width,NavGeometry.INVARIANT))/5f>=48f)
             assertTrue(navGeometryCenter(width,0f,NavGeometry.INVARIANT)-support>=rail)
             assertTrue(navGeometryCenter(width,4f,NavGeometry.INVARIANT)+support<=width-rail)
             val profile=(0..100).map{ i -> navCircleUpper(NAV_TOP_DP,0f,1f,(2f*i/100f-1f)*support,r,NAV_CIRCLE_CENTER_Y,blend) }
