@@ -78,4 +78,31 @@ class ReleaseDiscoveryTest {
         assertEquals(legacy,fallback?.repository);assertEquals(newer,fallback?.version)
     }
 
+    @Test fun exact340LegacyBridgeAndCanonicalOnlyFutureRelease() {
+        val legacy="stailegrow/lifevpn-android"
+        val bridgeVersion="3.4.0"
+        val oldEntry=release(legacy,"v",bridgeVersion)
+        val canonicalEntry=release(canonical,prefix,bridgeVersion)
+        val old=UpdateChecker.parseRelease(oldEntry,legacy,"3.3.2")!!
+        val new=UpdateChecker.parseRelease(canonicalEntry,canonical,"3.3.2")!!
+        assertEquals(bridgeVersion,old.version);assertEquals(bridgeVersion,new.version)
+        assertEquals("https://github.com/$legacy/releases/download/v3.4.0/LifeVPN-3.4.0.apk",old.downloadUrl)
+        assertEquals("https://github.com/$canonical/releases/download/android-v3.4.0/LifeVPN-3.4.0.apk",new.downloadUrl)
+        assertTrue(UpdateChecker.isOwnReleaseAsset(old.downloadUrl));assertTrue(UpdateChecker.isOwnReleaseAsset(new.downloadUrl))
+        assertEquals(old.sha256,new.sha256);assertEquals(new,UpdateChecker.discover{if(it==canonical)new else old})
+        assertEquals(old,UpdateChecker.discover{if(it==canonical)null else old})
+        assertNotNull(UpdateChecker.parseRelease(oldEntry,legacy,"3.3.3"))
+        assertNull(UpdateChecker.parseRelease(oldEntry,legacy,bridgeVersion))
+        assertNull(UpdateChecker.parseRelease(canonicalEntry,canonical,bridgeVersion))
+        val tvSame=release(canonical,"android-tv-v",bridgeVersion,"LifeVPN-TV-")
+        assertNull(UpdateChecker.parseRelease(tvSame,canonical,"3.3.2"))
+        val next=release(canonical,prefix,"3.4.1")
+        val future=UpdateChecker.discover { repo ->
+            if(repo==canonical) listOf(tvSame,canonicalEntry,next).mapNotNull{UpdateChecker.parseRelease(it,repo,bridgeVersion)}.single()
+            else UpdateChecker.parseRelease(oldEntry,repo,bridgeVersion)
+        }
+        assertEquals("3.4.1",future?.version)
+        assertEquals("https://github.com/$canonical/releases/download/android-v3.4.1/LifeVPN-3.4.1.apk",future?.downloadUrl)
+    }
+
 }
