@@ -15,6 +15,19 @@ class BottomNavTest {
         assertTrue(NAV_HEIGHT_DP>=48f)
     }
 
+    @Test fun broadEllipticCrownIsRoundedWithC2Blend() {
+        for (width in listOf(280f,350f,640f)) {
+            val half=waveHalfWidth(width)
+            assertTrue(waveProfile(half*.50f,half).lift>.85f)
+            assertTrue(waveProfile(half*.70f,half).lift>.45f)
+            val l=waveProfile(half*.50f-.001f,half)
+            val r=waveProfile(half*.50f+.001f,half)
+            assertEquals(l.lift,r.lift,.001f)
+            assertEquals(l.slope,r.slope,.001f)
+            for (i in 0..100) assertTrue(waveProfile(half*i/100f,half).slope <= .0001f)
+        }
+    }
+
     @Test fun smoothDomeShouldersHaveVanishingSlopeAndCurvature() {
         for (width in listOf(280f,350f,640f)) {
             val half=waveHalfWidth(width)

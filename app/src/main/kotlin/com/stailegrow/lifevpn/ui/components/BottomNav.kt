@@ -34,6 +34,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.ceil
+import kotlin.math.sqrt
 
 enum class AppTab(val labelRU: String, val labelEN: String) {
     HOME("ГЛАВНАЯ", "HOME"),
@@ -51,15 +52,35 @@ internal fun navIconTop(liftFraction:Float):Float = (37f - 7f*liftFraction.coerc
 internal fun tabProximity(index: Int, position: Float): Float = (1f - abs(index - position)).coerceIn(0f, 1f)
 internal fun navCenter(width: Float, position: Float, count: Int): Float = width * (position.coerceIn(0f, count - 1f) + .5f) / count
 internal fun waveHalfWidth(width: Float): Float = min(width / AppTab.entries.size * .46f, 33f)
-/** Cosine-cubed compact dome, with zero first and second derivatives at
- * its shoulders: the continuous glass contour softly meets the rest of the
- * capsule, without corners or a flat shelf. */
+/** Broad true elliptical crown, C2 quintic blend into the flat shoulders.
+ * The central cap is an ellipse, not a peaked power cosine. Matching value,
+ * first and second derivative at the join preserves a rounded crest and an
+ * imperceptible tangent transition into the existing continuous contour. */
 internal data class WaveProfile(val lift: Float, val slope: Float)
+private const val CROWN_JOIN = .50f
+private const val ELLIPSE_RADIUS = .98f
+private val crownValue = sqrt(1f - (CROWN_JOIN/ELLIPSE_RADIUS)*(CROWN_JOIN/ELLIPSE_RADIUS))
+private val crownSlope = -CROWN_JOIN/(ELLIPSE_RADIUS*ELLIPSE_RADIUS*crownValue)
+private val crownCurvature = -1f/(ELLIPSE_RADIUS*ELLIPSE_RADIUS*crownValue*crownValue*crownValue)
+private val shoulderSpan = 1f-CROWN_JOIN
+private val shoulderA0 = crownValue
+private val shoulderA1 = crownSlope*shoulderSpan
+private val shoulderA2 = crownCurvature*shoulderSpan*shoulderSpan/2f
+private val shoulderA3 = -10f*shoulderA0-6f*shoulderA1-3f*shoulderA2
+private val shoulderA4 = 15f*shoulderA0+8f*shoulderA1+3f*shoulderA2
+private val shoulderA5 = -6f*shoulderA0-3f*shoulderA1-shoulderA2
 internal fun waveProfile(distance: Float, half: Float): WaveProfile {
     if (half <= 0f || abs(distance) >= half) return WaveProfile(0f,0f)
-    val a = (PI/2).toFloat() * distance / half
-    val c = cos(a); val s = sin(a)
-    return WaveProfile(c*c*c,-3f*c*c*s*(PI/2).toFloat()/half)
+    val q=abs(distance)/half
+    val direction=if(distance<0f)-1f else 1f
+    if(q<=CROWN_JOIN) {
+        val v=sqrt(1f-(q/ELLIPSE_RADIUS)*(q/ELLIPSE_RADIUS))
+        return WaveProfile(v,-q/(ELLIPSE_RADIUS*ELLIPSE_RADIUS*v)*direction/half)
+    }
+    val t=(q-CROWN_JOIN)/shoulderSpan
+    val v=shoulderA0+t*(shoulderA1+t*(shoulderA2+t*(shoulderA3+t*(shoulderA4+t*shoulderA5))))
+    val slope=shoulderA1+t*(2f*shoulderA2+t*(3f*shoulderA3+t*(4f*shoulderA4+t*5f*shoulderA5)))
+    return WaveProfile(v.coerceIn(0f,1f),slope*direction/(shoulderSpan*half))
 }
 internal fun waveLiftFraction(distance: Float, half: Float): Float = waveProfile(distance,half).lift
 

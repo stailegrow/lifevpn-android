@@ -314,22 +314,22 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
 /** The EXACT source consumed by production selectable is seeded with actual
  * PressInteraction events for host-based render verification (not a fake block).
  * Real pointer dispatch is not supported by the host-only preview renderer. */
-private class RenderPressSource(held:Boolean):MutableInteractionSource {
+private class RenderPressSource(held:Boolean,cancelled:Boolean=false):MutableInteractionSource {
     private val flow=MutableSharedFlow<Interaction>(replay=2,extraBufferCapacity=2)
     override val interactions:Flow<Interaction> = flow
     init {
         val down=PressInteraction.Press(Offset(20f,20f));flow.tryEmit(down)
-        if(!held)flow.tryEmit(PressInteraction.Release(down))
+        if(!held)flow.tryEmit(if(cancelled)PressInteraction.Cancel(down) else PressInteraction.Release(down))
     }
     override suspend fun emit(interaction:Interaction) { flow.emit(interaction) }
     override fun tryEmit(interaction:Interaction):Boolean=flow.tryEmit(interaction)
 }
-@Composable private fun PressNavFixture(phase:Float,held:Boolean=false,selected:AppTab=AppTab.SETTINGS) {
+@Composable private fun PressNavFixture(phase:Float,held:Boolean=false,selected:AppTab=AppTab.SETTINGS,pressTab:AppTab=AppTab.SETTINGS,cancelled:Boolean=false) {
     LifeVpnPaletteTheme(Palette.holiday) {
         Surface(color=Palette.holiday.background,modifier=Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
                 AppBackground(false,Modifier.fillMaxSize())
-                val interactions=remember(held){mapOf(AppTab.SETTINGS to RenderPressSource(held))}
+                val interactions=remember(held,pressTab,cancelled){mapOf(pressTab to RenderPressSource(held,cancelled))}
                 BottomNavSurface(selected,{},phase,Modifier.align(androidx.compose.ui.Alignment.Center).padding(horizontal=20.dp),testInteractions=interactions)
             }
         }
@@ -407,3 +407,14 @@ private class RenderPressSource(held:Boolean):MutableInteractionSource {
 
 @Preview(name="Motion 332 21",widthDp=390,heightDp=90,showBackground=true)
 @Composable private fun Nav332Motion21()=PressNavFixture(4.000000f)
+
+@Preview(name="End tab cancel",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun RoundEndCancel()=PressNavFixture(0f,false,AppTab.HOME,cancelled=true)
+@Preview(name="Center tab before",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun RoundCenterBefore()=PressNavFixture(2f,false,AppTab.STATS,AppTab.STATS)
+@Preview(name="Center tab held",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun RoundCenterDown()=PressNavFixture(2f,true,AppTab.STATS,AppTab.STATS)
+@Preview(name="Center tab released",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun RoundCenterUp()=PressNavFixture(2f,false,AppTab.STATS,AppTab.STATS)
+@Preview(name="Center tab cancel",widthDp=390,heightDp=90,showBackground=true)
+@Composable private fun RoundCenterCancel()=PressNavFixture(2f,false,AppTab.STATS,AppTab.STATS,true)
