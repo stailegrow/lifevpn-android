@@ -4,6 +4,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BottomNavTest {
+    @Test fun fixedRoundedShouldersMirrorAndKeepContinuousTangents() {
+        for (width in listOf(280f,350f,640f)) for (step in 0..40) {
+            val center=navCenter(width,step/10f,5);val mirrored=width-center;val half=waveHalfWidth(width)
+            for(j in 0..20) {
+                val t=j/20f;val l=navShoulderPoint(2f,width-2f,18f,19f,center,half,14f,t,false)
+                val r=navShoulderPoint(2f,width-2f,18f,19f,mirrored,half,14f,1f-t,true)
+                assertEquals(width-l.x,r.x,.001f);assertEquals(l.y,r.y,.002f)
+                assertEquals(l.dx,r.dx,.001f);assertEquals(-l.dy,r.dy,.003f)
+                assertTrue(l.x in 1.99f..21.01f);assertTrue(l.y in 3.99f..37.01f)
+            }
+            val start=navShoulderPoint(2f,width-2f,18f,19f,center,half,14f,0f,false)
+            assertEquals(2f,start.x,.001f);assertEquals(37f,start.y,.001f);assertEquals(0f,start.dx,.001f)
+            val join=navShoulderPoint(2f,width-2f,18f,19f,center,half,14f,1f,false)
+            val wave=waveProfile(join.x-center,half)
+            assertEquals(18f-14f*wave.lift,join.y,.001f)
+            assertEquals(-14f*wave.slope,join.dy/join.dx,.001f)
+        }
+    }
+
     @Test fun exactWaveInteriorLiftIsCenteredSmoothAndBounded() {
         for (width in listOf(280f,350f,640f)) {
             val half=waveHalfWidth(width)

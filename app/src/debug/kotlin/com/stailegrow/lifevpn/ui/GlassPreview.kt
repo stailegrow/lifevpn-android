@@ -238,3 +238,63 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
 @Composable private fun NavPalettePeach()=NavWaveFixture(2f,Palette.peach)
 @Preview(name="Rose",widthDp=390,heightDp=80,showBackground=true)
 @Composable private fun NavPaletteRose()=NavWaveFixture(2f,Palette.rose)
+
+@Preview(name="Corner motion 00",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner00()=NavWaveFixture(0.000000f)
+
+@Preview(name="Corner motion 01",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner01()=NavWaveFixture(0.336802f)
+
+@Preview(name="Corner motion 02",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner02()=NavWaveFixture(0.998120f)
+
+@Preview(name="Corner motion 03",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner03()=NavWaveFixture(1.687585f)
+
+@Preview(name="Corner motion 04",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner04()=NavWaveFixture(2.287631f)
+
+@Preview(name="Corner motion 05",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner05()=NavWaveFixture(2.766236f)
+
+@Preview(name="Corner motion 06",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner06()=NavWaveFixture(3.128788f)
+
+@Preview(name="Corner motion 07",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner07()=NavWaveFixture(3.394217f)
+
+@Preview(name="Corner motion 08",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner08()=NavWaveFixture(3.583884f)
+
+@Preview(name="Corner motion 09",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner09()=NavWaveFixture(3.716978f)
+
+@Preview(name="Corner motion 10",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner10()=NavWaveFixture(3.809070f)
+
+@Preview(name="Corner motion 11",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner11()=NavWaveFixture(3.872078f)
+
+@Preview(name="Corner motion 12",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner12()=NavWaveFixture(3.914794f)
+
+@Preview(name="Corner motion 13",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner13()=NavWaveFixture(3.943532f)
+
+@Preview(name="Corner motion 14",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner14()=NavWaveFixture(3.962742f)
+
+@Preview(name="Corner motion 15",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner15()=NavWaveFixture(3.975512f)
+
+@Preview(name="Corner motion 16",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner16()=NavWaveFixture(3.983960f)
+
+@Preview(name="Corner motion 17",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner17()=NavWaveFixture(3.989526f)
+
+@Preview(name="Corner motion 18",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner18()=NavWaveFixture(3.993179f)
+
+@Preview(name="Corner motion 19",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavCorner19()=NavWaveFixture(4.000000f)

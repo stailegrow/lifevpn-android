@@ -43,21 +43,21 @@ internal fun treeGlow(phase:Double,offset:Double,maximum:Float):Float =
 
 /** Decorative overlay over free viewport space, never a lazy-list item or hit target. */
 @Composable
-fun HolidayTreeFreeSpace(list:LazyListState,clock:State<HolidayClock>?,modifier:Modifier=Modifier) {
+fun HolidayTreeFreeSpace(list:LazyListState,clock:State<HolidayClock>?,modifier:Modifier=Modifier,atTop:Boolean=false) {
     if(LocalPalette.current.id!="holiday" || LocalOpaqueGlass.current)return
     val density=LocalDensity.current
-    val fit by remember(list,density) { derivedStateOf {
+    val fit by remember(list,density,atTop) { derivedStateOf {
         val layout=list.layoutInfo
         val last=layout.visibleItemsInfo.lastOrNull()
         if(last==null || last.index!=layout.totalItemsCount-1 || layout.totalItemsCount==0)null
         else with(density) {
-            fitHolidayTree((layout.viewportEndOffset-last.offset-last.size).toDp().value,
-                layout.viewportSize.width.toDp().value,list.canScrollForward||list.canScrollBackward)
+            val free = if(atTop) (layout.visibleItemsInfo.first().offset-layout.viewportStartOffset) else (layout.viewportEndOffset-last.offset-last.size)
+            fitHolidayTree(free.toDp().value,layout.viewportSize.width.toDp().value,list.canScrollForward||list.canScrollBackward)
         }
     } }
     val geometry=fit?:return
-    Box(modifier=modifier,contentAlignment=Alignment.BottomCenter) {
-        Box(Modifier.padding(bottom=8.dp).size(geometry.width.dp,geometry.height.dp).clipToBounds()) {
+    Box(modifier=modifier,contentAlignment=if(atTop) Alignment.TopCenter else Alignment.BottomCenter) {
+        Box(Modifier.padding(top=if(atTop) 8.dp else 0.dp,bottom=if(atTop) 0.dp else 8.dp).size(geometry.width.dp,geometry.height.dp).clipToBounds()) {
             Image(painterResource(R.drawable.holiday_tree),contentDescription=null,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
             Canvas(Modifier.fillMaxSize()) {
                 val frame=clock?.value?:HolidayClock()
@@ -75,6 +75,11 @@ fun HolidayTreeFreeSpace(list:LazyListState,clock:State<HolidayClock>?,modifier:
         }
     }
 }
+/** When all lazy items fit, reclaim existing slack as a leading tree slot.
+ * It is never a measured list item: no added scroll range. When there is not
+ * enough existing space, list arrangement is unchanged and the tree is hidden. */
+internal fun holidayTopOffset(free:Float,width:Float):Float =
+    fitHolidayTree(free+4f,width,false)?.let { it.height+16f } ?: 0f
 private data class TreeLight(val x:Float,val y:Float,val color:Color,val radius:Float,val phase:Double,val maximum:Float=.42f)
 // Exact normalized points from the shared holiday-tree-lights.json manifest.
 private val gold=Color(0xFFFFE291);private val red=Color(0xFFFF6970)

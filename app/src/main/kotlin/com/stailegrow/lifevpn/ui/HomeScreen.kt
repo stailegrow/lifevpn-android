@@ -20,6 +20,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,6 +39,8 @@ import com.stailegrow.lifevpn.ui.components.ConnectSlab
 import com.stailegrow.lifevpn.ui.components.HudCard
 import com.stailegrow.lifevpn.ui.components.HolidayClock
 import com.stailegrow.lifevpn.ui.components.HolidayTreeFreeSpace
+import com.stailegrow.lifevpn.ui.components.holidayTopOffset
+import com.stailegrow.lifevpn.ui.theme.LocalOpaqueGlass
 import com.stailegrow.lifevpn.ui.components.NoticeBanner
 import com.stailegrow.lifevpn.ui.components.NoticeTone
 import com.stailegrow.lifevpn.ui.components.ServersCard
@@ -196,19 +200,35 @@ internal fun HomeModuleLayout(
     val listState = rememberLazyListState()
     BoxWithConstraints(modifier.fillMaxSize()) {
         val dockMaximum = maxDockedHeroHeight(maxHeight.value).dp
+        val treeAtTop = heroAtBottom && LocalPalette.current.id == "holiday" && !LocalOpaqueGlass.current
+        val density=LocalDensity.current
+        val treeLeadingSpace by remember(treeAtTop,listState,density) { derivedStateOf {
+            if(!treeAtTop) 0.dp else with(density) {
+                val layout=listState.layoutInfo
+                val first=layout.visibleItemsInfo.firstOrNull();val last=layout.visibleItemsInfo.lastOrNull()
+                if(first==null || last==null || first.index!=0 || last.index!=layout.totalItemsCount-1 || listState.canScrollForward || listState.canScrollBackward) 0.dp
+                else {
+                    // Subtract only fixed list padding, not the dynamically
+                    // reclaimed leading space, so the calculation is stable.
+                    val occupied=(last.offset+last.size-first.offset).toDp().value
+                    val slack=layout.viewportSize.height.toDp().value-occupied-12f-1f
+                    holidayTopOffset(slack,layout.viewportSize.width.toDp().value).dp
+                }
+            }
+        } }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = if (heroAtBottom) 8.dp else 24.dp),
+                    contentPadding = PaddingValues(top = 4.dp + treeLeadingSpace, bottom = if (heroAtBottom) 8.dp else 24.dp),
                 ) {
                     beforeHero()
                     if (!heroAtBottom) item(key = "slab") { hero() }
                     content()
                 }
-                HolidayTreeFreeSpace(listState, holidayClock, Modifier.matchParentSize())
+                HolidayTreeFreeSpace(listState, holidayClock, Modifier.matchParentSize(),atTop=treeAtTop)
             }
             if (heroAtBottom) {
                 Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)

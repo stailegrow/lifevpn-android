@@ -27,6 +27,10 @@ import com.stailegrow.lifevpn.ui.theme.LocalOpaqueGlass
 import com.stailegrow.lifevpn.ui.theme.LocalPalette
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.ceil
 
 enum class AppTab(val labelRU: String, val labelEN: String) {
     HOME("ГЛАВНАЯ", "HOME"),
@@ -41,9 +45,10 @@ internal fun navCenter(width: Float, position: Float, count: Int): Float = width
 internal fun waveHalfWidth(width: Float): Float = min(width / AppTab.entries.size * .40f, 29f)
 /** Invert the exact symmetric cubic upper contour. Icon center follows the
  * midpoint between local upper contour and bottom edge, never the tip. */
-internal fun waveLiftFraction(distance: Float, half: Float): Float {
-    if (half <= 0f || abs(distance) >= half) return 0f
-    if (distance == 0f) return 1f
+internal data class WaveProfile(val lift: Float, val slope: Float)
+internal fun waveProfile(distance: Float, half: Float): WaveProfile {
+    if (half <= 0f || abs(distance) >= half) return WaveProfile(0f,0f)
+    if (distance == 0f) return WaveProfile(1f,0f)
     val x = -abs(distance) / half
     var lo = 0f; var hi = 1f
     repeat(14) {
@@ -51,8 +56,26 @@ internal fun waveLiftFraction(distance: Float, half: Float): Float {
         val curveX = -u*u*u - 1.56f*u*u*t - 1.86f*u*t*t
         if (curveX < x) lo = t else hi = t
     }
-    val t = (lo + hi) / 2f
-    return t*t*(3f - 2f*t)
+    val t = (lo + hi) / 2f; val u = 1f - t
+    val dx = 3f*(.48f*u*u - .20f*u*t + .62f*t*t)
+    val slope = (6f*t*u / dx / half) * if (distance < 0f) 1f else -1f
+    return WaveProfile(t*t*(3f - 2f*t),slope)
+}
+internal fun waveLiftFraction(distance: Float, half: Float): Float = waveProfile(distance,half).lift
+
+internal data class NavPoint(val x:Float,val y:Float,val dx:Float,val dy:Float)
+/** Fixed-radius capsule shoulders, vertically deformed by the same moving
+ * wave. Analytic tangents guarantee C1 continuity at shoulders, joins and
+ * crest even when the wave overlaps a corner. No shortened edge/stub. */
+internal fun navShoulderPoint(left: Float,right: Float,top:Float,radius:Float,center:Float,half:Float,height:Float,t:Float,rightSide:Boolean): NavPoint {
+    val angle=(t * PI / 2).toFloat()
+    val k=(PI/2).toFloat()
+    val x=if(rightSide) right-radius+radius*sin(angle) else left+radius-radius*cos(angle)
+    val y=if(rightSide) top+radius-radius*cos(angle) else top+radius-radius*sin(angle)
+    val dx=if(rightSide) radius*k*cos(angle) else radius*k*sin(angle)
+    val dy=if(rightSide) radius*k*sin(angle) else -radius*k*cos(angle)
+    val wave=waveProfile(x-center,half)
+    return NavPoint(x,y-height*wave.lift,dx,dy-height*wave.slope*dx)
 }
 
 /** A single liquid glass surface, not five moving hit targets. Screen and tab
@@ -84,20 +107,30 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
             val center = navCenter(size.width, effectivePosition, tabs.size)
             val half = waveHalfWidth(widthDp).dp.toPx()
             val radius = min(19.dp.toPx(), (bottom - top) / 2f)
-            val leftRadius = min(radius, (center - half - left).coerceAtLeast(2.dp.toPx()))
-            val rightRadius = min(radius, (right - center - half).coerceAtLeast(2.dp.toPx()))
-            // Single tangent-continuous upper edge, starting and ending at
-            // the capsule shoulders; the wave travels without moving glyphs.
+            val waveHeight = top - peak
+            // The moving raised contour is lifted from a fixed rounded capsule,
+            // including the two shoulder arcs. Each interval is a cubic Hermite
+            // segment preserving the true analytic endpoint tangents.
             fun upper(path: Path) = with(path) {
-                moveTo(left, top + leftRadius)
-                quadraticTo(left, top, left + leftRadius, top)
-                lineTo(center - half, top)
-                cubicTo(center - half * .52f, top, center - half * .62f, peak, center, peak)
-                cubicTo(center + half * .62f, peak, center + half * .52f, top, center + half, top)
-                lineTo(right - rightRadius, top)
-                quadraticTo(right, top, right, top + rightRadius)
+                fun append(segments:Int, point:(Float)->NavPoint) {
+                    var a=point(0f)
+                    val dt=1f/segments
+                    for(i in 1..segments) {
+                        val b=point(i*dt)
+                        cubicTo(a.x+a.dx*dt/3f,a.y+a.dy*dt/3f,b.x-b.dx*dt/3f,b.y-b.dy*dt/3f,b.x,b.y)
+                        a=b
+                    }
+                }
+                val first=navShoulderPoint(left,right,top,radius,center,half,waveHeight,0f,false)
+                moveTo(first.x,first.y)
+                append(12){ navShoulderPoint(left,right,top,radius,center,half,waveHeight,it,false) }
+                val startX=left+radius; val endX=right-radius; val span=endX-startX
+                append(ceil(span/4.dp.toPx()).toInt().coerceAtLeast(1)){ t ->
+                    val x=startX+span*t; val wave=waveProfile(x-center,half)
+                    NavPoint(x,top-waveHeight*wave.lift,span,-waveHeight*wave.slope*span)
+                }
+                append(12){ navShoulderPoint(left,right,top,radius,center,half,waveHeight,it,true) }
             }
-            val luminousEdge = Path().also { upper(it) }
             val contour = Path().apply {
                 upper(this)
                 lineTo(right, bottom - radius)
@@ -115,15 +148,16 @@ internal fun BottomNavSurface(selected: AppTab, onSelect: (AppTab) -> Unit, posi
                 drawCircle(brush = Brush.radialGradient(listOf(palette.accent.copy(alpha = .36f), palette.accent.copy(alpha = .10f), Color.Transparent), center = glowCenter, radius = 38.dp.toPx()), radius = 38.dp.toPx(), center = glowCenter)
             }
             drawPath(contour, color = palette.glassEdge, style = Stroke(edge))
-            // All glow strokes trace the SAME upper edge. No isolated indicator.
+            // Closed contour eliminates terminal caps. The illuminated upper
+            // edge fades smoothly into the existing lower capsule contour.
             val neon = lerp(palette.accent, Color.White, if (palette.isDark) .43f else .10f)
-            val strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
             val strokeJoin = androidx.compose.ui.graphics.StrokeJoin.Round
+            fun lightBrush(color:Color)=Brush.verticalGradient(0f to color, .48f to color, .72f to color.copy(alpha=0f), 1f to Color.Transparent)
             if (!opaque) {
-                drawPath(luminousEdge, palette.accent.copy(alpha = .17f), style = Stroke(7.dp.toPx(), cap = strokeCap, join = strokeJoin))
-                drawPath(luminousEdge, palette.accent.copy(alpha = .36f), style = Stroke(3.2.dp.toPx(), cap = strokeCap, join = strokeJoin))
+                drawPath(contour, brush=lightBrush(palette.accent.copy(alpha = .17f)), style = Stroke(7.dp.toPx(), join = strokeJoin))
+                drawPath(contour, brush=lightBrush(palette.accent.copy(alpha = .36f)), style = Stroke(3.2.dp.toPx(), join = strokeJoin))
             }
-            drawPath(luminousEdge, if (opaque) palette.textPrimary else neon, style = Stroke(1.45.dp.toPx(), cap = strokeCap, join = strokeJoin))
+            drawPath(contour, brush=lightBrush(if (opaque) palette.textPrimary else neon), style = Stroke(1.45.dp.toPx(), join = strokeJoin))
         }
         Row(Modifier.fillMaxSize().selectableGroup()) {
             tabs.forEachIndexed { index, tab ->
