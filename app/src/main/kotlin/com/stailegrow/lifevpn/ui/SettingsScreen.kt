@@ -439,10 +439,11 @@ internal fun ThemePickerCard(paletteId: String, onSelect: (String) -> Unit, modi
 }
 
 @Composable
-internal fun BehaviorCard(modifier: Modifier = Modifier) {
+internal fun BehaviorCard(modifier: Modifier = Modifier, previewHeroBottom: Boolean? = null) {
     val bypassLAN by SettingsStore.bypassLAN.collectAsState()
     val pingOnLaunch by SettingsStore.pingOnLaunch.collectAsState()
     val liveBackground by SettingsStore.liveBackground.collectAsState()
+    val heroAtBottom by SettingsStore.heroAtBottom.collectAsState()
 
     HudCard(title = L.t("Поведение", "Behavior"), modifier = modifier) {
         Column {
@@ -468,6 +469,13 @@ internal fun BehaviorCard(modifier: Modifier = Modifier) {
                 caption = null,
                 checked = pingOnLaunch,
                 onCheckedChange = { SettingsStore.setPingOnLaunch(it) },
+            )
+            Divider()
+            ToggleRow(
+                label = L.t("Блок подключения внизу", "Connection panel at bottom"),
+                caption = L.t("На главном экране кнопка подключения будет над нижним меню.", "The connection control stays above the bottom navigation on Home."),
+                checked = previewHeroBottom ?: heroAtBottom,
+                onCheckedChange = { if (previewHeroBottom == null) SettingsStore.setHeroAtBottom(it) },
             )
         }
     }

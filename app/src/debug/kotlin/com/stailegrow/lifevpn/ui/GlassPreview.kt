@@ -22,7 +22,7 @@ import com.stailegrow.lifevpn.ui.theme.Palette
 /** Debug-only Compose host preview, with real UI components and synthetic nodes.
  * No stores, credentials, actual subscriptions, network, activity or VPN. */
 @Composable
-private fun GlassFixture(palette: Palette, settings: Boolean = false, state: ConnectionState = ConnectionState.Connected, previewPhase: Double? = null, tab: AppTab = if (settings) AppTab.SETTINGS else AppTab.HOME, navPosition: Float = tab.ordinal.toFloat()) {
+private fun GlassFixture(palette: Palette, settings: Boolean = false, state: ConnectionState = ConnectionState.Connected, previewPhase: Double? = null, tab: AppTab = if (settings) AppTab.SETTINGS else AppTab.HOME, navPosition: Float = tab.ordinal.toFloat(), heroBottom: Boolean = false) {
     val nodes = listOf(
         ProxyConfig(id="sample-1", name="🇩🇪 Frankfurt", address="frankfurt.example.invalid", security=Security.REALITY),
         ProxyConfig(id="sample-2", name="🇳🇱 Amsterdam", address="amsterdam.example.invalid", security=Security.TLS, transport=Transport.XHTTP),
@@ -36,7 +36,14 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
                 Column(Modifier.fillMaxSize().padding(horizontal=20.dp, vertical=14.dp)) {
                     AppTopBar(connected=state is ConnectionState.Connected, onAddClick={})
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (tab == AppTab.LOGS) {
+                    if (tab == AppTab.HOME) {
+                        HomeModuleLayout(heroBottom, Modifier.fillMaxSize(), holidayClock, hero = {
+                            ConnectSlab(state, nodes[0].displayName, if (state is ConnectionState.Connected) "192.0.2.1" else null, if (state is ConnectionState.Connected) System.currentTimeMillis()-112000L else null, {}, protocol="VLESS · REALITY", pingMs=48, pingMeasured=true, docked=heroBottom)
+                        }) {
+                            item { SubscriptionCard(Subscription(id="sample-sub", name="Life VPN", url="https://example.invalid/sub", usedBytes=12L*1024*1024*1024,totalBytes=100L*1024*1024*1024), nodes.size,false,{},{},{}) }
+                            item { ServersCard("Серверы", nodes, nodes[0].id,if(state is ConnectionState.Connected) nodes[0].id else null,state is ConnectionState.Connected,nodes.map{it.id}.toSet(),mapOf(nodes[0].id to 48,nodes[1].id to 81,nodes[2].id to 112),{},null,{},false) }
+                        }
+                    } else if (tab == AppTab.LOGS) {
                         RoutingLogCard(Modifier.fillMaxSize())
                     } else {
                     val listState = rememberLazyListState()
@@ -53,16 +60,11 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
                         } else if (settings) {
                             item { LanguageCard() }
                             item { ThemePickerCard(palette.id, {}) }
-                            item { BehaviorCard() }
+                            item { BehaviorCard(previewHeroBottom = heroBottom) }
                             item { UpdateCard() }
                             item { AboutCard() }
-                        } else {
-                            item { ConnectSlab(state, nodes[0].displayName, if (state is ConnectionState.Connected) "192.0.2.1" else null, if (state is ConnectionState.Connected) System.currentTimeMillis()-112000L else null, {}, protocol="VLESS · REALITY", pingMs=48, pingMeasured=true) }
-                            item { SubscriptionCard(Subscription(id="sample-sub", name="Life VPN", url="https://example.invalid/sub", usedBytes=12L*1024*1024*1024,totalBytes=100L*1024*1024*1024), nodes.size,false,{},{},{}, emphasizedModule=true) }
-                            item { ServersCard("Серверы", nodes, nodes[0].id,if(state is ConnectionState.Connected) nodes[0].id else null,state is ConnectionState.Connected,nodes.map{it.id}.toSet(),mapOf(nodes[0].id to 48,nodes[1].id to 81,nodes[2].id to 112),{},null,{},false, emphasizedModule=true) }
                         }
                     }
-                    if (tab == AppTab.HOME) HolidayTreeFreeSpace(listState, holidayClock, Modifier.matchParentSize())
                     }
                     }
                     BottomNavSurface(tab,{},navPosition)
@@ -127,3 +129,112 @@ private fun GlassFixture(palette: Palette, settings: Boolean = false, state: Con
 @Composable private fun Release331NavMid2Preview()=GlassFixture(Palette.holiday,tab=AppTab.STATS,navPosition=1.5f,previewPhase=8.0)
 @Preview(name="Nav narrow and large text",widthDp=320,heightDp=800,fontScale=1.3f,showBackground=true)
 @Composable private fun Release331NavNarrowPreview()=GlassFixture(Palette.peach,tab=AppTab.STATS)
+
+@Preview(name="Nav wave 0.3",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavWave03()=NavWaveFixture(.3f)
+@Preview(name="Nav wave 0.8",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavWave08()=NavWaveFixture(.8f)
+@Preview(name="Nav wave 1.3",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavWave13()=NavWaveFixture(1.3f)
+@Preview(name="Nav wave 1.8",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavWave18()=NavWaveFixture(1.8f)
+@Preview(name="Nav wave home",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavWaveHome()=NavWaveFixture(0f)
+@Preview(name="Nav wave stats",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavWaveStats()=NavWaveFixture(2f)
+@Preview(name="Nav wave settings",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavWaveSettings()=NavWaveFixture(4f)
+@Preview(name="Nav wave narrow",widthDp=320,heightDp=80,fontScale=1.3f,showBackground=true)
+@Composable private fun NavWaveNarrow()=NavWaveFixture(1.3f,Palette.peach)
+@Composable private fun NavWaveFixture(position:Float,palette:Palette=Palette.holiday) {
+    LifeVpnPaletteTheme(palette) {
+        Surface(color=palette.background,modifier=Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                AppBackground(false,Modifier.fillMaxSize())
+                BottomNavSurface(AppTab.STATS,{},position,Modifier.align(androidx.compose.ui.Alignment.Center).padding(horizontal=20.dp))
+            }
+        }
+    }
+}
+
+@Preview(name="Motion 00",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion00()=NavWaveFixture(0.000000f)
+
+@Preview(name="Motion 01",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion01()=NavWaveFixture(0.168401f)
+
+@Preview(name="Motion 02",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion02()=NavWaveFixture(0.499060f)
+
+@Preview(name="Motion 03",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion03()=NavWaveFixture(0.843793f)
+
+@Preview(name="Motion 04",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion04()=NavWaveFixture(1.143815f)
+
+@Preview(name="Motion 05",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion05()=NavWaveFixture(1.383118f)
+
+@Preview(name="Motion 06",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion06()=NavWaveFixture(1.564394f)
+
+@Preview(name="Motion 07",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion07()=NavWaveFixture(1.697109f)
+
+@Preview(name="Motion 08",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion08()=NavWaveFixture(1.791942f)
+
+@Preview(name="Motion 09",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion09()=NavWaveFixture(1.858489f)
+
+@Preview(name="Motion 10",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion10()=NavWaveFixture(1.904535f)
+
+@Preview(name="Motion 11",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion11()=NavWaveFixture(1.936039f)
+
+@Preview(name="Motion 12",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion12()=NavWaveFixture(1.957397f)
+
+@Preview(name="Motion 13",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion13()=NavWaveFixture(1.971766f)
+
+@Preview(name="Motion 14",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion14()=NavWaveFixture(1.981371f)
+
+@Preview(name="Motion 15",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion15()=NavWaveFixture(1.987756f)
+
+@Preview(name="Motion 16",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion16()=NavWaveFixture(1.991980f)
+
+@Preview(name="Motion 17",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion17()=NavWaveFixture(1.994763f)
+
+@Preview(name="Motion 18",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion18()=NavWaveFixture(1.996590f)
+
+@Preview(name="Motion 19",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavMotion19()=NavWaveFixture(2.000000f)
+
+@Preview(name="Home connection top",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun HomeDockTop()=GlassFixture(Palette.holiday,previewPhase=8.0)
+@Preview(name="Home connection bottom",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun HomeDockBottom()=GlassFixture(Palette.holiday,heroBottom=true,previewPhase=8.0)
+@Preview(name="Home connection bottom disconnected",widthDp=390,heightDp=860,showBackground=true)
+@Composable private fun HomeDockDisconnected()=GlassFixture(Palette.holiday,heroBottom=true,state=ConnectionState.Disconnected,previewPhase=8.0)
+@Preview(name="Home bottom narrow large text",widthDp=320,heightDp=740,fontScale=1.3f,showBackground=true)
+@Composable private fun HomeDockNarrow()=GlassFixture(Palette.holiday,heroBottom=true,previewPhase=8.0)
+@Preview(name="Home bottom very short screen",widthDp=320,heightDp=500,fontScale=1.5f,showBackground=true)
+@Composable private fun HomeDockShort()=GlassFixture(Palette.holiday,heroBottom=true,previewPhase=8.0)
+@Preview(name="Home bottom preference",widthDp=390,heightDp=1080,showBackground=true)
+@Composable private fun HomeDockSettings()=GlassFixture(Palette.holiday,settings=true,heroBottom=true,previewPhase=8.0)
+
+@Preview(name="Life",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavPaletteLife()=NavWaveFixture(2f,Palette.life)
+@Preview(name="Life night",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavPaletteNight()=NavWaveFixture(2f,Palette.amoled)
+@Preview(name="Peach",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavPalettePeach()=NavWaveFixture(2f,Palette.peach)
+@Preview(name="Rose",widthDp=390,heightDp=80,showBackground=true)
+@Composable private fun NavPaletteRose()=NavWaveFixture(2f,Palette.rose)

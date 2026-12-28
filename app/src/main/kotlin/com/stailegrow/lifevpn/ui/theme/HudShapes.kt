@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -31,6 +33,11 @@ class CutRectShape(
 ) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val radiusPx = with(density) { cut.toPx() }.coerceAtMost(minOf(size.width, size.height) / 2).coerceAtLeast(0f)
+        // Native rounded outline guarantees the border and clipping share the
+        // same circular arc; preserve the legacy partial-corner API if used.
+        if (corners.size == CutCorner.entries.size) return Outline.Rounded(
+            RoundRect(Rect(0f,0f,size.width,size.height),CornerRadius(radiusPx))
+        )
         return Outline.Generic(buildRoundedPath(size, radiusPx, corners))
     }
 

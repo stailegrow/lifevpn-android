@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BottomNavTest {
+    @Test fun exactWaveInteriorLiftIsCenteredSmoothAndBounded() {
+        for (width in listOf(280f,350f,640f)) {
+            val half=waveHalfWidth(width)
+            assertEquals(1f,waveLiftFraction(0f,half),0f)
+            assertEquals(0f,waveLiftFraction(half,half),0f)
+            assertEquals(0f,waveLiftFraction(width/5,half),0f)
+            assertEquals(30f,37f-7f*waveLiftFraction(0f,half),0f)
+            var prev=1f
+            for (step in 0..100) {
+                val d=half*step/100f; val lift=waveLiftFraction(d,half)
+                assertEquals(lift,waveLiftFraction(-d,half),.0001f)
+                assertTrue(lift in 0f..prev); prev=lift
+            }
+        }
+    }
+
     @Test fun widthAndPhaseAlwaysKeepWaveInsideFiveStableTabSlots() {
         assertEquals(5, AppTab.entries.size)
         for (width in listOf(280f,350f,640f)) {

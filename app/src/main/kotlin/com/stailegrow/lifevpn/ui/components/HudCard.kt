@@ -69,7 +69,7 @@ fun HudCard(
             // Radius decreases by exactly that centerline inset, including corners.
             val inset = 3.55.dp.toPx()
             val width = 0.8.dp.toPx()
-            val radius = (20.dp.toPx() - inset).coerceAtLeast(0f)
+            val radius = (minOf(20.dp.toPx(), size.width / 2f, size.height / 2f) - inset).coerceAtLeast(0f)
             val innerBrush = Brush.verticalGradient(0f to innerTop, .50f to innerMiddle, 1f to innerBottom)
             val lighting = Brush.verticalGradient(
                 0f to Color.White.copy(alpha = if (palette.isDark) 0.045f else 0.11f),

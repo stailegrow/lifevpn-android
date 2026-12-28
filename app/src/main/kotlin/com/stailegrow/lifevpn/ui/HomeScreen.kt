@@ -2,12 +2,17 @@ package com.stailegrow.lifevpn.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -72,18 +77,10 @@ fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier, h
     val slabServer = if (isActiveState) activeServer else servers.firstOrNull { it.id == selectedID }
     val manual = remember(servers) { servers.filter { it.subscriptionID == null } }
 
-    val listState = rememberLazyListState()
-    Box(modifier.fillMaxSize()) {
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
-    ) {
-        // Новая версия — первым делом, ещё до кнопки подключения.
-        item(key = "update") { UpdateBanner() }
-
-        item(key = "slab") {
+    val heroAtBottom by SettingsStore.heroAtBottom.collectAsState()
+    HomeModuleLayout(heroAtBottom, modifier, holidayClock,
+        beforeHero = { item(key = "update") { UpdateBanner() } },
+        hero = {
             ConnectSlab(
                 state = state,
                 serverName = slabServer?.displayName,
@@ -92,11 +89,12 @@ fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier, h
                 protocol = slabServer?.let { server -> listOf(server.kind.rawValue.uppercase(), server.security.rawValue.takeUnless { it == "none" }?.uppercase()).filterNotNull().joinToString(" · ") },
                 pingMs = slabServer?.id?.let { pings[it] },
                 pingMeasured = slabServer?.id?.let(pings::containsKey) ?: false,
+                docked = heroAtBottom,
                 onToggle = { slabServer?.let(onToggle) },
                 modifier = Modifier.fillMaxWidth(),
             )
-        }
-
+        },
+    ) {
         routingNotice?.let { notice ->
             item(key = "notice") {
                 NoticeBanner(text = notice, tone = NoticeTone.ERROR)
@@ -178,6 +176,44 @@ fun HomeScreen(onToggle: (ProxyConfig) -> Unit, modifier: Modifier = Modifier, h
             }
         }
     }
-    HolidayTreeFreeSpace(listState, holidayClock, Modifier.matchParentSize())
+}
+
+/** A docked hero never competes for the lazy list's scroll position. Its own
+ * maximum is proportional to available safe content height: on unusually short
+ * screens or large type the hero itself can scroll, leaving the server list usable.
+ * Tree fitting is confined to the remaining list viewport and cannot cover it. */
+internal fun maxDockedHeroHeight(availableHeight: Float): Float = (availableHeight * .58f).coerceAtLeast(0f)
+
+@Composable
+internal fun HomeModuleLayout(
+    heroAtBottom: Boolean,
+    modifier: Modifier = Modifier,
+    holidayClock: State<HolidayClock>? = null,
+    beforeHero: LazyListScope.() -> Unit = {},
+    hero: @Composable () -> Unit,
+    content: LazyListScope.() -> Unit,
+) {
+    val listState = rememberLazyListState()
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val dockMaximum = maxDockedHeroHeight(maxHeight.value).dp
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = if (heroAtBottom) 8.dp else 24.dp),
+                ) {
+                    beforeHero()
+                    if (!heroAtBottom) item(key = "slab") { hero() }
+                    content()
+                }
+                HolidayTreeFreeSpace(listState, holidayClock, Modifier.matchParentSize())
+            }
+            if (heroAtBottom) {
+                Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)
+                    .heightIn(max = dockMaximum).verticalScroll(rememberScrollState())) { hero() }
+            }
+        }
     }
 }

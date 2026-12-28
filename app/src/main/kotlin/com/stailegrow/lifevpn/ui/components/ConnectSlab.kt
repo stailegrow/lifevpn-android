@@ -86,6 +86,7 @@ fun ConnectSlab(
     protocol: String? = null,
     pingMs: Int? = null,
     pingMeasured: Boolean = false,
+    docked: Boolean = false,
 ) {
     val palette = LocalPalette.current
     val connected = state is ConnectionState.Connected
@@ -105,9 +106,10 @@ fun ConnectSlab(
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val availableWidth = maxWidth
-            val horizontal = useHorizontalHero(availableWidth.value, fontScale)
-            if (horizontal) {
-                val orbSize = minOf(156.dp, availableWidth * 0.47f)
+            val normalHorizontal = useHorizontalHero(availableWidth.value, fontScale)
+            val compactDock = docked && !normalHorizontal && availableWidth >= 240.dp && fontScale <= 1.5f
+            if (normalHorizontal || compactDock) {
+                val orbSize = if (compactDock) minOf(100.dp, availableWidth * .35f) else minOf(156.dp, availableWidth * .47f)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BlobConnectButton(connected, connecting, failed, palette, orbSize, pressed)
                     Column(Modifier.weight(1f)) {

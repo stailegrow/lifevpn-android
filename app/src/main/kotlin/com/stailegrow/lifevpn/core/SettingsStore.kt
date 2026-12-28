@@ -40,6 +40,9 @@ object SettingsStore {
     private val _pingOnLaunch = MutableStateFlow(true)
     val pingOnLaunch: StateFlow<Boolean> = _pingOnLaunch.asStateFlow()
 
+    private val _heroAtBottom = MutableStateFlow(false)
+    val heroAtBottom: StateFlow<Boolean> = _heroAtBottom.asStateFlow()
+
     private val _liveBackground = MutableStateFlow(true)
     val liveBackground: StateFlow<Boolean> = _liveBackground.asStateFlow()
 
@@ -73,6 +76,7 @@ object SettingsStore {
         _bypassLAN.value = store.getBoolean(KEY_BYPASS_LAN, true)
         _pingOnLaunch.value = store.getBoolean(KEY_PING_ON_LAUNCH, true)
         _liveBackground.value = store.getBoolean(KEY_LIVE_BACKGROUND, true)
+        _heroAtBottom.value = HomeHeroPreference.read(store)
         val storedLanguage = store.getString(KEY_LANGUAGE, null)?.let { raw ->
             runCatching { Lang.valueOf(raw) }.getOrNull()
         }
@@ -107,6 +111,11 @@ object SettingsStore {
         prefs?.edit()?.putBoolean(KEY_PING_ON_LAUNCH, value)?.apply()
     }
 
+    fun setHeroAtBottom(value: Boolean) {
+        _heroAtBottom.value = value
+        prefs?.let { HomeHeroPreference.write(it, value) }
+    }
+
     fun setLiveBackground(value: Boolean) {
         _liveBackground.value = value
         prefs?.edit()?.putBoolean(KEY_LIVE_BACKGROUND, value)?.apply()
@@ -132,4 +141,11 @@ object SettingsStore {
         _excludedApps.value = packages
         prefs?.edit()?.putString(KEY_EXCLUDED_APPS, packages.joinToString(","))?.apply()
     }
+}
+
+/** Separate UI-only preference; older installations have no key and use top. */
+internal object HomeHeroPreference {
+    private const val KEY = "home_connection_at_bottom"
+    fun read(store: SharedPreferences): Boolean = store.getBoolean(KEY, false)
+    fun write(store: SharedPreferences, bottom: Boolean) { store.edit().putBoolean(KEY, bottom).apply() }
 }
